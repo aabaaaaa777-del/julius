@@ -131,7 +131,7 @@ body .acts #delShop{background:#b3261e;color:#fff}
   <p id="subState" style="font-weight:bold;margin-bottom:12px"></p>
   <div class="row"><div class="info"><b>👑 العادي: 15,000 د.ع بالشهر</b><small>متجر + يوزر من 4 أحرف وأكثر</small></div></div>
   <div class="row"><div class="info"><b>💎 المميز: 35,000 د.ع بالشهر</b><small>متجر + يوزر من حرفين وأكثر</small></div></div>
-  <button id="trial" style="width:100%;margin-bottom:12px">جرّب 4 أيام مجاناً</button>
+  <button id="trial" style="width:100%;margin-bottom:12px">جرّب 4 أيام مجاناً (بدون يوزر)</button>
   <p style="line-height:2">للاشتراك ادفع لإدارة كوريزن ودز لهم هذا الإيميل والرمز:</p>
   <p id="myCode" style="margin:12px 0;word-break:break-all;white-space:pre-line" dir="ltr"></p>
   <button id="copyCode">انسخ</button>
@@ -330,7 +330,8 @@ async function open(p){
   showRating(p);
   if(isMine(p)&&subs)el('p',active(p)?'👑 اشتراكك مفعّل لحد '+new Date(subs[p.id]).toLocaleDateString('en-GB'):'اشتراكك مو مفعّل، محلك مخفي عن الزبائن',$('rating'));
   if(names[p.id])el('p','@'+names[p.id],$('rating'));
-  $('userBox').hidden=!(isMine(p)&&!names[p.id]&&active(p));
+  $('userBox').hidden=!(isMine(p)&&!names[p.id]&&p.id in plans);
+  if(isMine(p)&&!names[p.id]&&!(p.id in plans))el('p','اليوزر للمشتركين فقط، التجربة المجانية ما بيها يوزر',$('rating'));
   $('status').textContent=p.closed?'المحل مسدود، دوس حتى تفتحه':'المحل مفتوح، دوس حتى تسده';
   $('products').textContent='';
   for(const [n,price,img] of p.items){
