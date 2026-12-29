@@ -103,6 +103,7 @@ body .acts #delShop{background:#b3261e;color:#fff}
 <body>
 <header><h1>كوريزن<small lang="en" style="display:block;font-size:.85rem">Korizen</small></h1><button id="ownerEntry" style="font-size:.8rem;padding:8px 10px">متجر إلكتروني</button><button id="cartBtn">🛒 <span id="count">0</span></button><button id="theme">◐</button><button id="login">دخول Google</button></header>
 <section id="home">
+  <button id="subTop" style="width:100%;margin-bottom:12px">👑 اشتراك</button>
   <div id="hero"><b>كل بيجات العراق بمكان واحد</b>ابحث، ادخل، واطلب من البيج مباشرة<div id="users" hidden></div></div>
   <form id="searchForm"><input id="search" type="search" placeholder="ابحث عن بيج أو محل"><button>ابحث</button></form>
   <div id="cats"></div>
@@ -114,6 +115,7 @@ body .acts #delShop{background:#b3261e;color:#fff}
   <div id="rating"></div>
   <div class="acts" style="margin-bottom:12px"><button id="share">شارك المحل</button><button id="status" hidden></button><button id="wa">واتساب المحل</button><button id="edit" hidden>تعديل المحل</button><button id="delShop" hidden>حذف المحل</button></div>
   <div class="main"><button id="owner">+ أضف منتج</button><button id="myOrders" hidden>الطلبات</button></div>
+  <div id="userBox" hidden><input id="uname" dir="ltr" maxlength="20" placeholder="username"><button id="saveUser" style="margin-bottom:12px">احجز اليوزر</button></div>
   <div id="products"></div>
   <div id="sheet" class="full" hidden><button id="cancel" class="x" aria-label="إغلاق">×</button>
     <h2>منتج جديد</h2><br>
@@ -124,6 +126,16 @@ body .acts #delShop{background:#b3261e;color:#fff}
     <button id="addItem">حفظ</button>
   </div>
 </section>
+<div id="paywall" class="full" hidden><button id="payClose" class="x" aria-label="إغلاق">×</button>
+  <h2>👑 الاشتراك</h2><br>
+  <p id="subState" style="font-weight:bold;margin-bottom:12px"></p>
+  <div class="row"><div class="info"><b>👑 العادي: 15,000 د.ع بالشهر</b><small>متجر + يوزر من 4 أحرف وأكثر</small></div></div>
+  <div class="row"><div class="info"><b>💎 المميز: 35,000 د.ع بالشهر</b><small>متجر + يوزر من حرفين وأكثر</small></div></div>
+  <button id="trial" style="width:100%;margin-bottom:12px">جرّب 4 أيام مجاناً</button>
+  <p style="line-height:2">للاشتراك ادفع لإدارة كوريزن ودز لهم هذا الإيميل والرمز:</p>
+  <p id="myCode" style="margin:12px 0;word-break:break-all;white-space:pre-line" dir="ltr"></p>
+  <button id="copyCode">انسخ</button>
+</div>
 <div id="reg" class="full" hidden><button id="regClose" class="x" aria-label="إغلاق">×</button>
   <h2>متجر إلكتروني</h2><br>
   <div id="step3"><input id="newPhone" placeholder="رقم الواتساب 07" inputmode="numeric"><input id="newName" placeholder="اسم البيج"><input id="newCity" placeholder="المحافظة">
@@ -157,7 +169,7 @@ body .acts #delShop{background:#b3261e;color:#fff}
 const FB='https://www.gstatic.com/firebasejs/10.12.0/';
 const {initializeApp}=await import(FB+'firebase-app.js');
 const {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged}=await import(FB+'firebase-auth.js');
-const {getFirestore,collection,doc,getDocs,setDoc,addDoc,getDoc,deleteDoc,updateDoc,onSnapshot,getCountFromServer,writeBatch}=await import(FB+'firebase-firestore.js');
+const {getFirestore,collection,doc,getDocs,setDoc,addDoc,getDoc,deleteDoc,updateDoc,onSnapshot,getCountFromServer,writeBatch,serverTimestamp}=await import(FB+'firebase-firestore.js');
 const CONFIG={apiKey:"AIzaSyChq9_oapBbGIErIR8NG3aqc74an-ShXvM",authDomain:"julius-iraq.firebaseapp.com",projectId:"julius-iraq"};
 const PAGES=[];
 const $=id=>document.getElementById(id);
@@ -195,11 +207,20 @@ function readImage(file,done){
 }
 const app=initializeApp(CONFIG),auth=getAuth(app),db=getFirestore(app);
 const isMine=p=>!!user&&user.uid===p.id;
+async function loadSubs(){
+  try{
+    const [a,t]=await Promise.all([getDocs(collection(db,'subs')),getDocs(collection(db,'trials'))]),m={};
+    t.forEach(d=>m[d.id]=ms(d.data().start)+TRIAL);
+    a.forEach(d=>{const u=ms(d.data().until);m[d.id]=Math.max(m[d.id]||0,u);if(u>Date.now())plans[d.id]=d.data().plan});
+    subs=m;
+  }catch(e){}
+  try{const n=await getDocs(collection(db,'usernames'));n.forEach(d=>names[d.data().uid]=d.id)}catch(e){}
+}
 async function load(){
   try{
     const snap=await getDocs(collection(db,'pages'));
     PAGES.length=0;snap.forEach(d=>PAGES.push({...d.data(),id:d.id,items:[],cart:{}}));
-    try{const s=await getDocs(collection(db,'subs'));subs={};s.forEach(d=>{const u=d.data().until;subs[d.id]=u?.toMillis?u.toMillis():Number(u)||0})}catch(e){}
+    await loadSubs();
     home();
     Promise.all(PAGES.map(loadRatings)).then(()=>{home();if(current&&!$('page').hidden)showRating(current)});
     const linked=PAGES.find(p=>p.id===new URLSearchParams(location.search).get('shop'));
@@ -259,11 +280,11 @@ function home(){
   const q=$('search').value.trim().toLowerCase(),favs=getFavs();
   $('pages').textContent='';
   if(!PAGES.length)el('p','بعد ماكو بيجات. إذا عندك بيج اضغط "متجر إلكتروني".',$('pages'));
-  for(const p of PAGES.filter(p=>(active(p)||isMine(p))&&(cat==='الكل'||(cat==='المفضلة'?favs.includes(p.id):p.cat===cat))&&(!city||p.city===city)&&(p.name+' '+p.city).toLowerCase().includes(q))){
+  for(const p of PAGES.filter(p=>(active(p)||isMine(p))&&(cat==='الكل'||(cat==='المفضلة'?favs.includes(p.id):p.cat===cat))&&(!city||p.city===city)&&(p.name+' '+p.city+' @'+(names[p.id]||'')).toLowerCase().includes(q))){
     const card=el('div','',$('pages'),'shop');card.style.setProperty('--c',COLORS[p.cat]||'#247a57');
     const body=el('div','',card,'body'),top=el('div','',body,'top');
     if(p.img){const im=el('img','',top,'ph');im.src=p.img;im.alt=''}else el('div',p.name[0],top,'ph');
-    const info=el('div','',top,'info');el('b',p.name,info);el('small',p.city+' • '+score(p),info);
+    const info=el('div','',top,'info');el('b',p.name,info);el('small',(names[p.id]?'@'+names[p.id]+' • ':'')+p.city+' • '+score(p),info);
     el('span',p.closed?'مسدود':'مفتوح',top,p.closed?'tag off':'tag');
     const acts=el('div','',body,'acts');
     el('button','ادخل',acts,'go').onclick=()=>open(p);
@@ -272,8 +293,9 @@ function home(){
   }
   if(PAGES.length&&!$('pages').children.length)el('p','ماكو نتائج',$('pages'));
 }
-const SUB_PRICE=10000; // سعر الاشتراك الشهري بالدينار، غيّره
-let subs=null; // يتفعّل من Firebase: subs/{معرّف المحل} حقل until
+let subs=null,plans={},names={}; // subs/{uid}: until و plan ('pro' للمميز)
+const TRIAL=4*864e5;
+const ms=v=>v?.toMillis?v.toMillis():Number(v)||0;
 const active=p=>!subs||subs[p.id]>Date.now();
 const total=p=>p.items.reduce((t,[n,price])=>t+price*(p.cart?.[n]||0),0);
 const grand=p=>total(p)+(p.ship||0);
@@ -306,7 +328,9 @@ async function open(p){
   $('home').hidden=true;$('page').hidden=false;$('pname').textContent=p.name;$('owner').hidden=$('myOrders').hidden=$('status').hidden=$('edit').hidden=$('delShop').hidden=!isMine(p);
   $('wa').hidden=!p.phone;
   showRating(p);
-  if(isMine(p)&&!active(p))el('p','اشتراكك مو مفعّل، محلك مخفي عن الزبائن. الاشتراك الشهري '+money(SUB_PRICE),$('rating'));
+  if(isMine(p)&&subs)el('p',active(p)?'👑 اشتراكك مفعّل لحد '+new Date(subs[p.id]).toLocaleDateString('en-GB'):'اشتراكك مو مفعّل، محلك مخفي عن الزبائن',$('rating'));
+  if(names[p.id])el('p','@'+names[p.id],$('rating'));
+  $('userBox').hidden=!(isMine(p)&&!names[p.id]&&active(p));
   $('status').textContent=p.closed?'المحل مسدود، دوس حتى تفتحه':'المحل مفتوح، دوس حتى تسده';
   $('products').textContent='';
   for(const [n,price,img] of p.items){
@@ -466,8 +490,36 @@ $('ownerEntry').onclick=async()=>{
   if(!user&&!await signIn())return;
   const old=PAGES.find(p=>p.id===auth.currentUser.uid);
   if(old)return open(old);
-  $('reg').hidden=false;
+  await loadSubs();
+  if(subs?.[auth.currentUser.uid]>Date.now()){$('reg').hidden=false;return}
+  showPlans();
 };
+async function showPlans(){
+  if(!user&&!await signIn())return;
+  await loadSubs();
+  const u=auth.currentUser,until=subs?.[u.uid]||0;
+  let used=false;try{used=(await getDoc(doc(db,'trials',u.uid))).exists()}catch(e){}
+  $('trial').hidden=used;
+  $('subState').textContent=until>Date.now()?'اشتراكك مفعّل لحد '+new Date(until).toLocaleDateString('en-GB'):used?'خلصت التجربة المجانية':'';
+  $('myCode').textContent=u.email+'\n'+u.uid;$('paywall').hidden=false;
+}
+$('trial').onclick=async()=>{
+  try{await setDoc(doc(db,'trials',auth.currentUser.uid),{start:serverTimestamp()})}catch(e){return say('ما تفعّلت التجربة')}
+  await loadSubs();$('paywall').hidden=true;home();say('تفعّلت 4 أيام مجانية');
+  const mine=PAGES.find(p=>p.id===auth.currentUser.uid);
+  if(mine)open(mine);else $('reg').hidden=false;
+};
+$('saveUser').onclick=async()=>{
+  const n=$('uname').value.trim().toLowerCase(),uid=auth.currentUser.uid,min=plans[uid]==='pro'?2:4;
+  if(!/^[a-z][a-z0-9_]*$/.test(n)||n.length>20)return say('حروف إنكليزية وأرقام و _ ويبدي بحرف');
+  if(n.length<min)return say('اشتراكك يسمح من '+min+' أحرف وأكثر');
+  const b=writeBatch(db);b.set(doc(db,'usernames',n),{uid});b.set(doc(db,'owners',uid),{name:n});
+  try{await b.commit()}catch(e){return say('اليوزر محجوز أو ما انحفظ')}
+  names[uid]=n;open(current);say('انحجز اليوزر @'+n);
+};
+$('subTop').onclick=showPlans;
+$('payClose').onclick=()=>{$('paywall').hidden=true};
+$('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText($('myCode').textContent);say('انتسخ')}catch(e){say('ما انتسخ')}};
 function regReset(){
   $('reg').hidden=true;
   if(editing){editing=false;$('newPhone').value=$('newName').value=$('newCity').value=$('newShip').value=$('newImg').value='';$('register').textContent='سجّل البيج'}
