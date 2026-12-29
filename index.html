@@ -97,6 +97,7 @@ button::after{content:"";position:absolute;pointer-events:none;top:3px;left:16%;
 #rating .stars button{background:none;box-shadow:none;color:#f5a623;font-size:1.8rem;padding:2px 6px}
 #rating .stars button::after{display:none}
 #users{margin-top:12px;font-weight:bold;color:var(--coral)}
+body .acts #delShop{background:#b3261e;color:#fff}
 </style>
 </head>
 <body>
@@ -111,7 +112,7 @@ button::after{content:"";position:absolute;pointer-events:none;top:3px;left:16%;
 <section id="page" hidden><button id="back" class="x" aria-label="إغلاق">×</button>
   <h2 id="pname" style="margin:14px 0"></h2>
   <div id="rating"></div>
-  <div class="acts" style="margin-bottom:12px"><button id="share">شارك المحل</button><button id="status" hidden></button><button id="wa">واتساب المحل</button><button id="edit" hidden>تعديل المحل</button></div>
+  <div class="acts" style="margin-bottom:12px"><button id="share">شارك المحل</button><button id="status" hidden></button><button id="wa">واتساب المحل</button><button id="edit" hidden>تعديل المحل</button><button id="delShop" hidden>حذف المحل</button></div>
   <div class="main"><button id="owner">+ أضف منتج</button><button id="myOrders" hidden>الطلبات</button></div>
   <div id="products"></div>
   <div id="sheet" class="full" hidden><button id="cancel" class="x" aria-label="إغلاق">×</button>
@@ -156,7 +157,7 @@ button::after{content:"";position:absolute;pointer-events:none;top:3px;left:16%;
 const FB='https://www.gstatic.com/firebasejs/10.12.0/';
 const {initializeApp}=await import(FB+'firebase-app.js');
 const {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged}=await import(FB+'firebase-auth.js');
-const {getFirestore,collection,doc,getDocs,setDoc,addDoc,getDoc,deleteDoc,updateDoc,onSnapshot,getCountFromServer}=await import(FB+'firebase-firestore.js');
+const {getFirestore,collection,doc,getDocs,setDoc,addDoc,getDoc,deleteDoc,updateDoc,onSnapshot,getCountFromServer,writeBatch}=await import(FB+'firebase-firestore.js');
 const CONFIG={apiKey:"AIzaSyChq9_oapBbGIErIR8NG3aqc74an-ShXvM",authDomain:"julius-iraq.firebaseapp.com",projectId:"julius-iraq"};
 const PAGES=[];
 const $=id=>document.getElementById(id);
@@ -299,7 +300,7 @@ async function open(p){
       p.items=snap.docs.map(d=>{const x=d.data();return [x.name,x.price,x.imgs||[],d.id]});p.loaded=true;
     }catch(e){return say('ما كدرنا نحمّل المنتجات')}
   }
-  $('home').hidden=true;$('page').hidden=false;$('pname').textContent=p.name;$('owner').hidden=$('myOrders').hidden=$('status').hidden=$('edit').hidden=!isMine(p);
+  $('home').hidden=true;$('page').hidden=false;$('pname').textContent=p.name;$('owner').hidden=$('myOrders').hidden=$('status').hidden=$('edit').hidden=$('delShop').hidden=!isMine(p);
   $('wa').hidden=!p.phone;
   showRating(p);
   $('status').textContent=p.closed?'المحل مسدود، دوس حتى تفتحه':'المحل مفتوح، دوس حتى تسده';
@@ -428,6 +429,20 @@ $('edit').onclick=()=>{
 $('status').onclick=async()=>{
   const p=current,closed=!p.closed;
   try{await updateDoc(doc(db,'pages',p.id),{closed});p.closed=closed;open(p)}catch(e){say('ما انحفظ')}
+};
+$('delShop').onclick=async()=>{
+  const p=current;
+  if(!confirm('تريد تحذف محل "'+p.name+'" ومنتجاته؟ الحذف نهائي وما يرجع.'))return;
+  $('delShop').disabled=true;
+  try{
+    const snap=await getDocs(collection(db,'pages',p.id,'items')),batch=writeBatch(db);
+    snap.forEach(d=>batch.delete(d.ref));
+    batch.delete(doc(db,'pages',p.id));
+    await batch.commit();
+    PAGES.splice(PAGES.indexOf(p),1);count();
+    $('page').hidden=true;$('home').hidden=false;home();say('انحذف المحل');
+  }catch(e){say('ما انحذف المحل ('+(e.code||e.message)+')')}
+  $('delShop').disabled=false;
 };
 $('search').oninput=home;
 $('searchForm').onsubmit=e=>{e.preventDefault();cat='الكل';home();$('search').blur()};
