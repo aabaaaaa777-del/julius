@@ -44,25 +44,13 @@ img.av{object-fit:cover}
 .x{display:block;margin-inline-start:auto;width:48px;height:48px;padding:0;font-size:1.6rem}
 header button{font-size:.85rem;padding:8px 11px}
 [hidden]{display:none!important}
-:root[data-theme=dark]{--bg:#101a2b;--card:#1a2740;--soft:#22314a;--coral:#ffd66b;--calm:#22314a}
-:root[data-theme=dark] #hero{color:#ffd66b}
-#hero{background:#14463c;color:#fff4d6;text-align:center}
-#hero::after{content:"";display:block;height:10px;margin-top:12px;background:radial-gradient(circle,#ffd66b 4px,transparent 5px) 0 0/28px 10px}
-#cities{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px}
-#cities button{background:var(--soft);color:var(--ink);white-space:nowrap;font-size:.85rem}
-#cities button.on{background:var(--coral);color:#141413}
-.shop{background:var(--card);border-radius:16px;overflow:hidden;margin-bottom:14px}
-.awn{height:26px;display:flex}
-.awn i{flex:1;background:var(--c);border-radius:0 0 12px 12px}
-.awn i:nth-child(even){background:#fff4d6}
-.ph{display:flex;align-items:center;justify-content:center;width:100%;height:170px;object-fit:cover;font-size:4rem;color:var(--c);background:var(--soft);margin-top:4px}
-.body{padding:12px}
-.body small{display:block;margin:4px 0 10px}
-.acts{display:flex;gap:8px}
-.acts button{background:var(--soft);color:var(--ink)}
-.acts button.go{flex:1;background:var(--c);color:#fff}
-.tag{float:left;font-size:.8rem;padding:3px 10px;border-radius:8px;background:#d9f2e3;color:#14532d}
-.tag.off{background:#f8dede;color:#7f1d1d}
+:root,:root[data-theme=dark]{color-scheme:dark;--bg:#000;--card:#1c1b19;--ink:#fff;--soft:#26251f;--coral:#fff;--calm:#1c1b19}
+#hero{background:var(--card);color:#fff}
+button{color:#000}
+#cats button{color:#fff}
+#cats button.on{background:#fff;color:#000}
+#searchForm button,#myOrders{background:#fff}
+#theme{display:none}
 </style>
 </head>
 <body>
@@ -71,12 +59,10 @@ header button{font-size:.85rem;padding:8px 11px}
   <div id="hero"><b>كل بيجات العراق بمكان واحد</b>ابحث، ادخل، واطلب من البيج مباشرة</div>
   <form id="searchForm"><input id="search" type="search" placeholder="ابحث عن بيج أو محل"><button>ابحث</button></form>
   <div id="cats"></div>
-  <div id="cities"></div>
   <div id="pages"></div>
 </section>
 <section id="page" hidden><button id="back" class="x" aria-label="إغلاق">×</button>
   <h2 id="pname" style="margin:14px 0"></h2>
-  <div class="acts" style="margin-bottom:12px"><button id="share">شارك المحل</button><button id="status" hidden></button></div>
   <div id="products"></div>
   <button id="owner">+ أضف منتج</button><button id="myOrders" hidden>الطلبات</button>
   <div id="sheet" class="full" hidden><button id="cancel" class="x" aria-label="إغلاق">×</button>
@@ -162,48 +148,27 @@ async function load(){
     const snap=await getDocs(collection(db,'pages'));
     PAGES.length=0;snap.forEach(d=>PAGES.push({...d.data(),id:d.id,items:[],cart:{}}));
     home();
-    const linked=PAGES.find(p=>p.id===new URLSearchParams(location.search).get('shop'));
-    if(linked)open(linked);
   }catch(e){say('ما كدرنا نحمّل البيجات')}
 }
 async function signIn(){
   try{await signInWithPopup(auth,new GoogleAuthProvider());return true}
   catch(e){say('ما تم تسجيل الدخول');return false}
 }
-const COLORS={'أزياء':'#c23a68','إلكترونيات':'#2670c9','أكل وحلويات':'#c4581c'};
-let city='';
-function getFavs(){try{return JSON.parse(localStorage.getItem('favs'))||[]}catch(e){return []}}
-function toggleFav(id){const f=getFavs();try{localStorage.setItem('favs',JSON.stringify(f.includes(id)?f.filter(x=>x!==id):[...f,id]))}catch(e){say('ما انحفظت')}home()}
-async function share(p){
-  const url=location.origin+location.pathname+'?shop='+encodeURIComponent(p.id);
-  try{
-    if(navigator.share)await navigator.share({title:p.name,url});
-    else{await navigator.clipboard.writeText(url);say('انتسخ الرابط')}
-  }catch(e){if(e.name!=='AbortError')say('ما تمت المشاركة')}
-}
-function chips(box,list,now,pick){
-  box.textContent='';
-  for(const [value,label] of list)el('button',label,box,value===now?'on':'').onclick=()=>{pick(value);home()};
-}
 function home(){
-  chips($('cats'),['الكل','المفضلة','أزياء','إلكترونيات','أكل وحلويات','أخرى'].map(c=>[c,c]),cat,v=>cat=v);
-  chips($('cities'),[['','كل العراق'],...[...new Set(PAGES.map(p=>p.city))].map(c=>[c,c])],city,v=>city=v);
-  const q=$('search').value.trim().toLowerCase(),favs=getFavs();
+  $('cats').textContent='';
+  for(const c of['الكل','أزياء','إلكترونيات','أكل وحلويات','أخرى']){
+    const b=el('button',c,$('cats'),c===cat?'on':'');b.onclick=()=>{cat=c;home()};
+  }
+  const q=$('search').value.trim().toLowerCase();
   $('pages').textContent='';
   if(!PAGES.length)el('p','بعد ماكو بيجات. إذا عندك بيج اضغط "متجر إلكتروني".',$('pages'));
-  for(const p of PAGES.filter(p=>(cat==='الكل'||(cat==='المفضلة'?favs.includes(p.id):p.cat===cat))&&(!city||p.city===city)&&(p.name+' '+p.city).toLowerCase().includes(q))){
-    const card=el('div','',$('pages'),'shop');card.style.setProperty('--c',COLORS[p.cat]||'#247a57');
-    const awn=el('div','',card,'awn');for(let i=0;i<8;i++)el('i','',awn);
-    if(p.img){const im=el('img','',card,'ph');im.src=p.img;im.alt=''}else el('div',p.name[0],card,'ph');
-    const body=el('div','',card,'body');
-    el('span',p.closed?'مسدود':'مفتوح',body,p.closed?'tag off':'tag');
-    el('b',p.name,body);el('small',p.city,body);
-    const acts=el('div','',body,'acts');
-    el('button','ادخل',acts,'go').onclick=()=>open(p);
-    el('button',favs.includes(p.id)?'♥ مفضل':'♡ حفظ',acts).onclick=()=>toggleFav(p.id);
-    el('button','شارك',acts).onclick=()=>share(p);
+  for(const p of PAGES.filter(p=>(cat==='الكل'||p.cat===cat)&&(p.name+' '+p.city).toLowerCase().includes(q))){
+    const row=el('div','',$('pages'),'row');
+    avatar(p.name[0],p.img,row);
+    const info=el('div','',row,'info');el('b',p.name,info);el('small',p.city,info);
+    el('button','ادخل',row).onclick=()=>open(p);
   }
-  if(PAGES.length&&!$('pages').children.length)el('p','ماكو نتائج',$('pages'));
+  if(PAGES.length&&!$('pages').children.length)el('p','ماكو نتائج بهذا الاسم',$('pages'));
 }
 const FEE=2000; // حصة الموقع على كل قطعة
 const total=p=>p.items.reduce((t,[n,price])=>t+(price+FEE)*(p.cart?.[n]||0),0);
@@ -233,8 +198,7 @@ async function open(p){
       p.items=snap.docs.map(d=>{const x=d.data();return [x.name,x.price,x.imgs||[],d.id]});p.loaded=true;
     }catch(e){return say('ما كدرنا نحمّل المنتجات')}
   }
-  $('home').hidden=true;$('page').hidden=false;$('pname').textContent=p.name;$('owner').hidden=$('myOrders').hidden=$('status').hidden=!isMine(p);
-  $('status').textContent=p.closed?'المحل مسدود، دوس حتى تفتحه':'المحل مفتوح، دوس حتى تسده';
+  $('home').hidden=true;$('page').hidden=false;$('pname').textContent=p.name;$('owner').hidden=$('myOrders').hidden=!isMine(p);
   $('products').textContent='';
   for(const [n,price,img] of p.items){
     const row=el('div','',$('products'),'row');
@@ -275,7 +239,6 @@ async function order(p,btn){
   const name=$('name').value.trim(),phone=$('phone').value.trim(),address=$('address').value.trim();
   if(!name||!/^07\d{9}$/.test(phone)||!address)return say('اكتب اسمك ورقمك (11 رقم) وعنوانك');
   if(!user&&!await signIn())return;
-  if(p.closed)return say('المحل مسدود هسه، جرب بعدين');
   btn.disabled=true;
   const lines=p.items.filter(([n])=>p.cart[n]).map(([n,price])=>n+' × '+p.cart[n]+' = '+money((price+FEE)*p.cart[n]));
   const pieces=Object.values(p.cart).reduce((a,b)=>a+b,0);
@@ -337,12 +300,7 @@ $('saveDelivery').onclick=async()=>{
 };
 $('cartBtn').onclick=()=>{basket();mine();$('basket').hidden=false};
 $('basketClose').onclick=()=>{$('basket').hidden=true;if(!$('page').hidden)open(current)};
-$('back').onclick=()=>{$('page').hidden=true;$('home').hidden=false;home()};
-$('share').onclick=()=>share(current);
-$('status').onclick=async()=>{
-  const p=current,closed=!p.closed;
-  try{await updateDoc(doc(db,'pages',p.id),{closed});p.closed=closed;open(p)}catch(e){say('ما انحفظ')}
-};
+$('back').onclick=()=>{$('page').hidden=true;$('home').hidden=false};
 $('search').oninput=home;
 $('searchForm').onsubmit=e=>{e.preventDefault();cat='الكل';home();$('search').blur()};
 $('login').onclick=signIn;
@@ -401,8 +359,8 @@ $('itemImg').onchange=()=>{
     picked=[...picked,src];previews();
   }));
 };
-function theme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('theme2',t)}catch(e){}}
-let saved='dark';try{saved=localStorage.getItem('theme2')||saved}catch(e){}
+function theme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('theme',t)}catch(e){}}
+let saved='light';try{saved=localStorage.getItem('theme')||saved}catch(e){}
 theme(saved);
 load();
 $('theme').onclick=()=>theme(document.documentElement.dataset.theme==='dark'?'light':'dark');
