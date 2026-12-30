@@ -59,6 +59,10 @@ button{cursor:pointer;color:#000}
 .info{flex:1}.info small{display:block;opacity:.7}
 .tag{font-size:.75rem;padding:2px 10px;border-radius:99px;background:#d9f2e3;color:#14532d}
 .tag.off{background:#f8dede;color:#7f1d1d}
+#status:not([hidden]){display:flex;align-items:center;justify-content:center;gap:10px}
+#status::after{content:'';width:52px;height:28px;border-radius:99px;flex:none;background:radial-gradient(circle at 14px 50%,#fff 11px,transparent 12px) #16a34a;direction:ltr}
+#status[aria-checked="true"]::after{background-image:radial-gradient(circle at 38px 50%,#fff 11px,transparent 12px)}
+#status[aria-checked="false"]::after{background-color:#dc2626}
 .acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .acts button{background:var(--soft);color:var(--ink)}
 .acts button.go{flex:1;background:var(--coral);color:#000}
@@ -333,7 +337,7 @@ async function open(p){
   if(names[p.id])el('p','@'+names[p.id],$('rating'));
   $('userBox').hidden=!(isMine(p)&&!names[p.id]&&p.id in plans);
   if(isMine(p)&&!names[p.id]&&!(p.id in plans))el('p','اليوزر للمشتركين فقط، التجربة المجانية ما بيها يوزر',$('rating'));
-  $('status').textContent=p.closed?'المحل مسدود، دوس حتى تفتحه':'المحل مفتوح، دوس حتى تسده';
+  $('status').textContent=p.closed?'المحل مسدود':'المحل مفتوح';$('status').setAttribute('role','switch');$('status').setAttribute('aria-checked',String(!p.closed));
   $('products').textContent='';
   for(const [n,price,img] of p.items){
     const row=el('div','',$('products'),'row');
