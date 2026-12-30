@@ -124,11 +124,21 @@ body .acts #delShop{background:#b3261e;color:#fff}
 #page>#back,#page>.acts button,#page>.main button,#page #products button{position:relative;border:0;border-radius:999px;color:#4a1b0c;background:radial-gradient(circle at 30% 20%,#ffe3d3,#ffc7a8 50%,#f5a780);box-shadow:0 8px 16px #c95f3b33}
 #page>.main button{color:#2b0f05;background:radial-gradient(circle at 30% 20%,#ffc2a6,#e8825c 45%,#c95f3b)}
 #page>#back::after,#page>.acts button:not(#status)::after,#page>.main button::after,#page #products button::after{display:block;content:"";position:absolute;top:3px;left:16%;right:16%;height:28%;border-radius:999px;background:linear-gradient(#fff9,#fff0);pointer-events:none}
+#chat{z-index:5;display:flex;flex-direction:column}
+#chat .head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+#chat .head h2{flex:1;font-size:1.1rem}
+#chatBody{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.bub{max-width:80%;padding:10px 14px;border-radius:18px;white-space:pre-wrap;word-break:break-word;background:var(--soft);align-self:flex-end}
+.bub.me{background:#e8825c;color:#2b0f05;align-self:flex-start}
+#chatForm{display:flex;gap:8px;padding-top:10px}
+#chatText{margin:0}
+#chatBody>button{width:100%;text-align:start}
 </style>
 </head>
 <body>
 <header><h1>كوريزن<small lang="en" style="display:block;font-size:.85rem">Korizen</small></h1><button id="ownerEntry" style="font-size:.8rem;padding:8px 10px">متجر إلكتروني</button><button id="cartBtn">🛒 <span id="count">0</span></button><button id="theme">◐</button><button id="login">دخول Google</button></header>
 <section id="home">
+  <button id="supportBtn" style="width:100%;margin-bottom:12px">💬 تواصل مع الدعم</button>
   <button id="subTop" style="width:100%;margin-bottom:12px">👑 اشتراك</button>
   <div id="hero"><b>كل بيجات العراق بمكان واحد</b>ابحث، ادخل، واطلب من البيج مباشرة<div id="users" hidden></div></div>
   <form id="searchForm"><input id="search" type="search" placeholder="ابحث عن بيج أو محل"><button>ابحث</button></form>
@@ -183,9 +193,7 @@ body .acts #delShop{background:#b3261e;color:#fff}
   <div class="row plan" id="planQuarter" role="button" tabindex="0"><div class="info"><b>💎 3 أشهر: 38,000 د.ع</b><small>متجر + يوزر ثلاثي وأكثر</small></div><b>اشترك ←</b></div>
   <div class="row plan" id="planYear" role="button" tabindex="0"><div class="info"><b>🏆 سنة: 180,000 د.ع</b><small>متجر + يوزر من حرف واحد، دائمي</small></div><b>اشترك ←</b></div>
   <button id="trial" style="width:100%;margin-bottom:12px">جرّب 4 أيام مجاناً (بدون يوزر)</button>
-  <p style="line-height:2">اختار الباقة، وبعدين انسخ معلوماتك ودزها للإدارة:</p>
-  <p id="myCode" style="margin:12px 0;word-break:break-all;white-space:pre-line" dir="ltr"></p>
-  <button id="copyCode">انسخ</button>
+  <p>اختار الباقة، تنفتح محادثة الدعم والرسالة مكتوبة، بس دوس إرسال.</p>
 </div>
 <div id="reg" class="full" hidden><button id="regClose" class="x" aria-label="إغلاق">×</button>
   <h2>متجر إلكتروني</h2><br>
@@ -215,6 +223,11 @@ body .acts #delShop{background:#b3261e;color:#fff}
   <div id="inboxList"></div>
 </div>
 <div id="viewer" class="full" hidden><button id="close" class="x" aria-label="إغلاق">×</button><div id="slides"></div></div>
+<div id="chat" class="full" hidden>
+  <div class="head"><button id="chatBack" class="x" aria-label="رجوع">×</button><h2 id="chatTitle"></h2><button id="chatSub" hidden>تفعيل اشتراك</button></div>
+  <div id="chatBody"></div>
+  <form id="chatForm"><input id="chatText" maxlength="1000" placeholder="اكتب رسالتك" autocomplete="off"><button>إرسال</button></form>
+</div>
 <div id="msg" role="status" hidden style="position:fixed;z-index:10;bottom:20px;left:20px;right:20px;background:var(--ink);color:var(--bg);padding:14px;border-radius:14px;text-align:center"></div>
 <script type="module">
 const FB='https://www.gstatic.com/firebasejs/10.12.0/';
@@ -664,7 +677,8 @@ onAuthStateChanged(auth,u=>{
   home();
   drawUser(u);
   isAdmin=false;$('accAdmin').hidden=true;$('admin').hidden=true;
-  if(u)getDoc(doc(db,'admin','check')).then(()=>{if(auth.currentUser?.uid!==u.uid)return;isAdmin=true;$('accAdmin').hidden=false;home()}).catch(()=>{});
+  supportWatch(u);
+  if(u)getDoc(doc(db,'admin','check')).then(()=>{if(auth.currentUser?.uid!==u.uid)return;isAdmin=true;$('accAdmin').hidden=false;supportWatch(u);home()}).catch(()=>{});
   $('gate').hidden=!!u;
   if(u&&!$('name').value)$('name').value=u.displayName||'';
   if(!$('page').hidden&&current)open(current);
@@ -721,7 +735,7 @@ async function showPlans(){
   let used=false;try{used=(await getDoc(doc(db,'trials',u.uid))).exists()}catch(e){}
   $('trial').hidden=used;
   $('subState').textContent=until>Date.now()?'اشتراكك مفعّل لحد '+new Date(until).toLocaleDateString('en-GB'):used?'خلصت التجربة المجانية':'';
-  $('myCode').textContent=mail(u)+'\n'+u.uid;$('paywall').hidden=false;
+  $('paywall').hidden=false;
 }
 $('trial').onclick=async()=>{
   try{await setDoc(doc(db,'trials',auth.currentUser.uid),{start:serverTimestamp()})}catch(e){return say('ما تفعّلت التجربة ('+(e.code||e.message)+')')}
@@ -738,14 +752,75 @@ $('saveUser').onclick=async()=>{
   names[uid]=n;open(current);say('انحجز اليوزر @'+n);
 };
 $('subTop').onclick=showPlans;
-for(const [id,label] of [['planMonth','شهر 15,000'],['planQuarter','3 أشهر 38,000'],['planYear','سنة 180,000']])$(id).onclick=()=>{
-  const u=auth.currentUser;
-  $('subState').textContent='اخترت باقة '+label+' د.ع. ادفع للإدارة واضغط "انسخ" ودز لهم المعلومات.';
-  $('myCode').textContent='باقة '+label+' د.ع\n'+mail(u)+'\n'+u.uid;
-  $('paywall').scrollTo({top:0,behavior:'smooth'});
-};
+for(const [id,label] of [['planMonth','شهر بـ 15,000'],['planQuarter','3 أشهر بـ 38,000'],['planYear','سنة بـ 180,000']])$(id).onclick=()=>openSupport('مرحبا، أريد أشترك بباقة '+label+' د.ع');
 $('payClose').onclick=()=>{$('paywall').hidden=true};
-$('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText($('myCode').textContent);say('انتسخ')}catch(e){say('ما انتسخ')}};
+// محادثة الدعم: chats/{uid الزبون}/msgs
+let chatId=null,stopMsgs=null,stopChats=null,chats=[],chatsReady=false;
+const owned=()=>isAdmin;
+function supportLabel(){
+  const n=chats.filter(c=>owned()?c.ownerUnread:c.userUnread).length;
+  $('supportBtn').textContent=(owned()?'📨 رسائل الزبائن':'💬 تواصل مع الدعم')+(n?' ('+(owned()?n:'رد جديد')+')':'');
+}
+function closeChat(){if(stopMsgs)stopMsgs();stopMsgs=null;chatId=null;$('chat').hidden=true}
+function supportWatch(u){
+  if(stopChats)stopChats();stopChats=null;chats=[];chatsReady=false;closeChat();supportLabel();
+  if(!u)return;
+  const got=list=>{
+    const flag=owned()?'ownerUnread':'userUnread';
+    if(chatsReady&&list.some(c=>c[flag]&&c.id!==chatId&&c.at>(chats.find(x=>x.id===c.id)?.at||0))){
+      say('عندك رسالة جديدة 💬');navigator.vibrate?.(200);
+    }
+    chats=list.sort((a,b)=>b.at-a.at);chatsReady=true;supportLabel();
+    if(owned()&&!$('chat').hidden&&!chatId)drawChats();
+  };
+  const fail=()=>{};
+  stopChats=owned()
+    ?onSnapshot(collection(db,'chats'),s=>got(s.docs.map(d=>({...d.data(),id:d.id}))),fail)
+    :onSnapshot(doc(db,'chats',u.uid),d=>got(d.exists()?[{...d.data(),id:d.id}]:[]),fail);
+}
+function drawChats(){
+  if(stopMsgs)stopMsgs();stopMsgs=null;chatId=null;
+  $('chatTitle').textContent='رسائل الزبائن';$('chatForm').hidden=$('chatSub').hidden=true;
+  const box=$('chatBody');box.textContent='';
+  if(!chats.length)el('p','ماكو رسائل بعد',box);
+  for(const c of chats)el('button',(c.ownerUnread?'🔴 ':'')+c.name+': '+c.last,box).onclick=()=>openChat(c.id,c.name);
+}
+function openChat(id,title){
+  if(stopMsgs)stopMsgs();chatId=id;
+  $('chatTitle').textContent=title;$('chatForm').hidden=false;$('chatSub').hidden=!owned();$('chat').hidden=false;
+  const box=$('chatBody');box.textContent='';
+  stopMsgs=onSnapshot(collection(db,'chats',id,'msgs'),snap=>{
+    box.textContent='';
+    const list=snap.docs.map(d=>d.data()).sort((a,b)=>a.at-b.at);
+    for(const m of list)el('div',m.text,box,m.from===auth.currentUser?.uid?'bub me':'bub');
+    if(!list.length)el('p','هلا بيك، اكتب رسالتك والدعم يرد عليك هنا',box);
+    box.scrollTop=box.scrollHeight;
+    if(list.length)setDoc(doc(db,'chats',id),{[owned()?'ownerUnread':'userUnread']:false},{merge:true}).catch(()=>{});
+  },()=>say('ما كدرنا نفتح المحادثة'));
+}
+async function openSupport(ready){
+  if(!user&&!await signIn())return;
+  $('paywall').hidden=true;
+  if(owned()){$('chat').hidden=false;return drawChats()}
+  openChat(auth.currentUser.uid,'الدعم');
+  $('chatText').value=typeof ready==='string'?ready:'';
+}
+$('supportBtn').onclick=()=>openSupport();
+$('chatBack').onclick=()=>{if(owned()&&chatId)return drawChats();closeChat()};
+$('chatSub').onclick=()=>{const id=chatId;closeChat();$('adminSearch').value=id;$('admin').hidden=false;adminList()};
+$('chatForm').onsubmit=async e=>{
+  e.preventDefault();
+  const text=$('chatText').value.trim(),id=chatId,u=auth.currentUser;
+  if(!text||!id||!u)return;
+  $('chatText').value='';
+  const info=owned()?{last:text,at:Date.now(),userUnread:true}:{last:text,at:Date.now(),ownerUnread:true,name:u.displayName||mail(u)||'زبون'};
+  try{
+    const b=writeBatch(db);
+    b.set(doc(db,'chats',id),info,{merge:true});
+    b.set(doc(collection(db,'chats',id,'msgs')),{from:u.uid,text,at:Date.now()});
+    await b.commit();
+  }catch(err){$('chatText').value=text;say('ما انرسلت الرسالة ('+(err.code||err.message)+')')}
+};
 function regReset(){
   $('reg').hidden=true;
   if(editing){editing=false;$('newPhone').value=$('newName').value=$('newCity').value=$('newShip').value=$('newImg').value='';$('register').textContent='سجّل البيج'}
