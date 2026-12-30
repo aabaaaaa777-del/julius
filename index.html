@@ -362,6 +362,10 @@ async function open(p){
     const minus=el('button','−',row),qty=el('b',p.cart[n]||0,row),plus=el('button','+',row);
     const step=d=>{change(p,n,d);qty.textContent=p.cart[n]};
     minus.onclick=()=>step(-1);plus.onclick=()=>{step(1);fly(row.querySelector('img.av')||plus)};
+    if(isMine(p))el('button','✎',row).onclick=()=>{
+      editItem=p.items.find(i=>i[0]===n);$('itemName').value=n;$('itemPrice').value=price;
+      picked=[...imgs];previews();$('sheet').hidden=false;
+    };
     if(isMine(p))el('button','×',row).onclick=async()=>{
       const it=p.items.find(i=>i[0]===n);
       try{await deleteDoc(doc(db,'pages',p.id,'items',it[3]))}catch(e){return say('ما انمسح المنتج')}
@@ -635,19 +639,21 @@ $('addItem').onclick=async()=>{
   const n=$('itemName').value.trim(),price=Number($('itemPrice').value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,''));
   if(!n||!(price>0))return say('اكتب اسم المنتج وسعره');
   if(banned(n))return say('مرفوض: ممنوع بيع أشياء +18');
-  const p=current,old=p.items.find(i=>i[0]===n),imgs=picked.length?picked:(old?old[2]:[]);
+  const p=current,same=p.items.find(i=>i[0]===n);
+  if(editItem&&same&&same!==editItem)return say('عندك منتج ثاني بنفس الاسم');
+  const old=editItem||same,imgs=picked.length?picked:(old?old[2]:[]);
   const data={name:n,price,imgs},items=collection(db,'pages',p.id,'items');
   $('addItem').disabled=true;
   try{
-    if(old){await setDoc(doc(items,old[3]),data);old[1]=price;old[2]=imgs}
+    if(old){await setDoc(doc(items,old[3]),data);if(old[0]!==n){delete p.cart[old[0]];old[0]=n;count()}old[1]=price;old[2]=imgs}
     else{const r=await addDoc(items,data);p.items.push([n,price,imgs,r.id])}
     closeSheet();open(p);say('انحفظ المنتج');
   }catch(e){say('ما انحفظ المنتج')}
   $('addItem').disabled=false;
 };
-let picked=[];
+let picked=[],editItem=null;
 function previews(){$('previews').textContent='';picked.forEach(src=>{el('img','',$('previews')).src=src})}
-function closeSheet(){$('sheet').hidden=true;picked=[];previews();$('itemName').value=$('itemPrice').value=$('itemImg').value=''}
+function closeSheet(){editItem=null;$('sheet').hidden=true;picked=[];previews();$('itemName').value=$('itemPrice').value=$('itemImg').value=''}
 $('owner').onclick=()=>{$('sheet').hidden=false};
 $('cancel').onclick=closeSheet;
 $('close').onclick=()=>{
