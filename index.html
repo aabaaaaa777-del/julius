@@ -148,6 +148,10 @@ body .acts #delShop{background:#b3261e;color:#fff}
     <button id="addItem">حفظ</button>
   </div>
 </section>
+<div id="gate" class="full" hidden style="z-index:8;text-align:center;padding-top:30vh">
+  <h2>أهلاً بيك بكوريزن</h2><p style="margin:12px 0 20px">سجّل دخول مرة وحدة</p>
+  <button id="gateBtn">دخول Google</button>
+</div>
 <div id="account" class="full" hidden><button id="accClose" class="x" aria-label="إغلاق">×</button>
   <h2 id="accName"></h2>
   <p id="accInfo" style="margin:10px 0;white-space:pre-line"></p>
@@ -287,6 +291,7 @@ async function countUsers(u){
   }catch(e){}
 }
 async function signIn(){
+  await auth.authStateReady();if(auth.currentUser)return true;
   try{await signInWithPopup(auth,new GoogleAuthProvider());return true}
   catch(e){say('ما تم تسجيل الدخول');return false}
 }
@@ -552,7 +557,7 @@ $('searchForm').onsubmit=e=>{e.preventDefault();cat='الكل';home();$('search'
 function drawUser(u){
   const b=$('login');b.textContent='';b.className=u?'face':'';b.setAttribute('aria-label',u?'حسابي':'دخول Google');
   if(!u){b.textContent='دخول Google';$('account').hidden=true;return}
-  const letter=(u.displayName||u.email||'؟')[0];
+  const letter=(u.displayName||mail(u)||'؟')[0];
   if(!u.photoURL){b.textContent=letter;return}
   const im=el('img','',b);im.referrerPolicy='no-referrer';im.alt='';im.onerror=()=>b.textContent=letter;im.src=u.photoURL;
 }
@@ -560,14 +565,15 @@ const myShop=()=>PAGES.find(p=>p.id===auth.currentUser?.uid);
 $('login').onclick=async()=>{
   if(!user)return signIn();
   $('accName').textContent=user.displayName||'حسابي';
-  $('accInfo').textContent=user.email||'';
+  $('accInfo').textContent=mail(user);
   $('account').hidden=false;
   await loadSubs();
   const id=auth.currentUser?.uid;if(!id)return;
   const d=daysLeft(id);
-  $('accInfo').textContent=[user.email,names[id]?'@'+names[id]:'',d>0?'⏳ باقي '+d+' يوم باشتراكك':'ما عندك اشتراك مفعّل'].filter(Boolean).join('\n');
+  $('accInfo').textContent=[mail(user),names[id]?'@'+names[id]:'',d>0?'⏳ باقي '+d+' يوم باشتراكك':'ما عندك اشتراك مفعّل'].filter(Boolean).join('\n');
   $('accUser').hidden=!!names[id];
 };
+$('gateBtn').onclick=signIn;
 $('accClose').onclick=()=>{$('account').hidden=true};
 $('accSub').onclick=()=>{$('account').hidden=true;showPlans()};
 $('accShop').onclick=()=>{$('account').hidden=true;$('ownerEntry').click()};
@@ -590,6 +596,7 @@ onAuthStateChanged(auth,u=>{
   countUsers(u);
   home();
   drawUser(u);
+  $('gate').hidden=!!u;
   if(u&&!$('name').value)$('name').value=u.displayName||'';
   if(!$('page').hidden&&current)open(current);
 });
@@ -636,14 +643,15 @@ function remind(){
   const id=auth.currentUser?.uid,d=id?daysLeft(id):0;
   if(d>0&&d<=3&&PAGES.some(p=>p.id===id))say('باقي '+d+' يوم على انتهاء اشتراكك، جدده');
 }
+const mail=u=>u.email||u.providerData?.[0]?.email||'';
 async function showPlans(){
-  if(!auth.currentUser?.email&&!await signIn())return;
+  if(!user&&!await signIn())return;
   await loadSubs();
   const u=auth.currentUser,until=subs?.[u.uid]||0;
   let used=false;try{used=(await getDoc(doc(db,'trials',u.uid))).exists()}catch(e){}
   $('trial').hidden=used;
   $('subState').textContent=until>Date.now()?'اشتراكك مفعّل لحد '+new Date(until).toLocaleDateString('en-GB'):used?'خلصت التجربة المجانية':'';
-  $('myCode').textContent=u.email+'\n'+u.uid;$('paywall').hidden=false;
+  $('myCode').textContent=mail(u)+'\n'+u.uid;$('paywall').hidden=false;
 }
 $('trial').onclick=async()=>{
   try{await setDoc(doc(db,'trials',auth.currentUser.uid),{start:serverTimestamp()})}catch(e){return say('ما تفعّلت التجربة ('+(e.code||e.message)+')')}
@@ -663,7 +671,7 @@ $('subTop').onclick=showPlans;
 for(const [id,label] of [['planMonth','شهر 15,000'],['planQuarter','3 أشهر 38,000'],['planYear','سنة 180,000']])$(id).onclick=()=>{
   const u=auth.currentUser;
   $('subState').textContent='اخترت باقة '+label+' د.ع. ادفع للإدارة واضغط "انسخ" ودز لهم المعلومات.';
-  $('myCode').textContent='باقة '+label+' د.ع\n'+u.email+'\n'+u.uid;
+  $('myCode').textContent='باقة '+label+' د.ع\n'+mail(u)+'\n'+u.uid;
   $('paywall').scrollTo({top:0,behavior:'smooth'});
 };
 $('payClose').onclick=()=>{$('paywall').hidden=true};
