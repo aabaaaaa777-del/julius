@@ -586,6 +586,7 @@ $('accUser').onclick=async()=>{
   await open(p);$('uname').focus();
 };
 $('accOut').onclick=async()=>{
+  if(!confirm('متأكد تريد تسجل خروج؟'))return;
   try{await signOut(auth)}catch(e){return say('ما تم تسجيل الخروج')}
   try{['myorders','favs','buyer','dataUid'].forEach(k=>localStorage.removeItem(k))}catch(e){}
   location.reload();
