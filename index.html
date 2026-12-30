@@ -111,6 +111,10 @@ body .acts #delShop{background:#b3261e;color:#fff}
 #page #status::after{display:block;position:static}
 #page>#delShop{display:block;margin:24px auto 0;background:none;box-shadow:none;border:0;color:#d93a2f;min-height:44px}
 #page>#delShop[hidden]{display:none}
+/* فقاعات برتقالي خفيف */
+#page>#back,#page>.acts button,#page>.main button,#page #products button{position:relative;border:0;border-radius:999px;color:#4a1b0c;background:radial-gradient(circle at 30% 20%,#ffe3d3,#ffc7a8 50%,#f5a780);box-shadow:0 8px 16px #c95f3b33}
+#page>.main button{color:#2b0f05;background:radial-gradient(circle at 30% 20%,#ffc2a6,#e8825c 45%,#c95f3b)}
+#page>#back::after,#page>.acts button:not(#status)::after,#page>.main button::after,#page #products button::after{display:block;content:"";position:absolute;top:3px;left:16%;right:16%;height:28%;border-radius:999px;background:linear-gradient(#fff9,#fff0);pointer-events:none}
 </style>
 </head>
 <body>
@@ -510,7 +514,11 @@ $('status').onclick=async()=>{
 };
 $('delShop').onclick=async()=>{
   const p=current;
-  if(!confirm('تريد تحذف محل "'+p.name+'" ومنتجاته؟ الحذف نهائي وما يرجع.'))return;
+  if(!confirm('1 من 3: تريد تحذف محل "'+p.name+'"؟'))return;
+  if(!confirm('2 من 3: كل المنتجات راح تنمسح والحذف ما يرجع. متأكد؟'))return;
+  const typed=prompt('3 من 3: اكتب اسم المحل حتى ينحذف:\n'+p.name);
+  if(typed===null)return;
+  if(typed.trim()!==p.name.trim())return say('الاسم مو مطابق، ما انحذف المحل');
   $('delShop').disabled=true;
   try{
     const snap=await getDocs(collection(db,'pages',p.id,'items')),batch=writeBatch(db);
