@@ -152,7 +152,7 @@ body .acts #delShop{background:#b3261e;color:#fff}
   <div class="row plan" id="planQuarter" role="button" tabindex="0"><div class="info"><b>💎 3 أشهر: 38,000 د.ع</b><small>متجر + يوزر ثلاثي وأكثر</small></div><b>اشترك ←</b></div>
   <div class="row plan" id="planYear" role="button" tabindex="0"><div class="info"><b>🏆 سنة: 180,000 د.ع</b><small>متجر + يوزر من حرف واحد، دائمي</small></div><b>اشترك ←</b></div>
   <button id="trial" style="width:100%;margin-bottom:12px">جرّب 4 أيام مجاناً (بدون يوزر)</button>
-  <p style="line-height:2">اضغط على الباقة ودز الرسالة للإدارة. أو انسخ معلوماتك:</p>
+  <p style="line-height:2">اختار الباقة، وبعدين انسخ معلوماتك ودزها للإدارة:</p>
   <p id="myCode" style="margin:12px 0;word-break:break-all;white-space:pre-line" dir="ltr"></p>
   <button id="copyCode">انسخ</button>
 </div>
@@ -615,10 +615,11 @@ $('saveUser').onclick=async()=>{
   names[uid]=n;open(current);say('انحجز اليوزر @'+n);
 };
 $('subTop').onclick=showPlans;
-const ADMIN_WA=''; // رقم واتساب الإدارة بصيغة 9647xxxxxxxxx
 for(const [id,label] of [['planMonth','شهر 15,000'],['planQuarter','3 أشهر 38,000'],['planYear','سنة 180,000']])$(id).onclick=()=>{
   const u=auth.currentUser;
-  location.href='https://wa.me/'+ADMIN_WA+'?text='+encodeURIComponent('أريد أشترك بكوريزن: '+label+' د.ع\n'+u.email+'\n'+u.uid);
+  $('subState').textContent='اخترت باقة '+label+' د.ع. ادفع للإدارة واضغط "انسخ" ودز لهم المعلومات.';
+  $('myCode').textContent='باقة '+label+' د.ع\n'+u.email+'\n'+u.uid;
+  $('paywall').scrollTo({top:0,behavior:'smooth'});
 };
 $('payClose').onclick=()=>{$('paywall').hidden=true};
 $('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText($('myCode').textContent);say('انتسخ')}catch(e){say('ما انتسخ')}};
