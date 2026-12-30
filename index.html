@@ -133,6 +133,9 @@ body .acts #delShop{background:#b3261e;color:#fff}
 #chatForm{display:flex;gap:8px;padding-top:10px}
 #chatText{margin:0}
 #chatBody>button{width:100%;text-align:start}
+.bub button{display:block;width:100%;margin-top:8px}
+#chatForm :disabled{opacity:.5}
+#chatOk{margin-top:8px}
 </style>
 </head>
 <body>
@@ -186,15 +189,6 @@ body .acts #delShop{background:#b3261e;color:#fff}
   <button id="accAdmin" hidden>⚙️ لوحة المالك</button>
   <button id="accOut">تسجيل خروج</button>
 </div>
-<div id="paywall" class="full" hidden><button id="payClose" class="x" aria-label="إغلاق">×</button>
-  <h2>👑 الاشتراك</h2><br>
-  <p id="subState" style="font-weight:bold;margin-bottom:12px"></p>
-  <div class="row plan" id="planMonth" role="button" tabindex="0"><div class="info"><b>👑 شهر: 15,000 د.ع</b><small>متجر + يوزر رباعي وأكثر</small></div><b>اشترك ←</b></div>
-  <div class="row plan" id="planQuarter" role="button" tabindex="0"><div class="info"><b>💎 3 أشهر: 38,000 د.ع</b><small>متجر + يوزر ثلاثي وأكثر</small></div><b>اشترك ←</b></div>
-  <div class="row plan" id="planYear" role="button" tabindex="0"><div class="info"><b>🏆 سنة: 180,000 د.ع</b><small>متجر + يوزر من حرف واحد، دائمي</small></div><b>اشترك ←</b></div>
-  <button id="trial" style="width:100%;margin-bottom:12px">جرّب 4 أيام مجاناً (بدون يوزر)</button>
-  <p>اختار الباقة، تنفتح محادثة الدعم والرسالة مكتوبة، بس دوس إرسال.</p>
-</div>
 <div id="reg" class="full" hidden><button id="regClose" class="x" aria-label="إغلاق">×</button>
   <h2>متجر إلكتروني</h2><br>
   <div id="step3"><input id="newPhone" placeholder="رقم الواتساب 07" inputmode="numeric"><input id="newName" placeholder="اسم البيج"><input id="newCity" placeholder="المحافظة">
@@ -226,6 +220,13 @@ body .acts #delShop{background:#b3261e;color:#fff}
 <div id="chat" class="full" hidden>
   <div class="head"><button id="chatBack" class="x" aria-label="رجوع">×</button><h2 id="chatTitle"></h2><button id="chatSub" hidden>تفعيل اشتراك</button></div>
   <div id="chatBody"></div>
+  <div id="plans" class="acts" hidden>
+    <button type="button" data-p="شهر بـ 15,000">شهر 15,000</button>
+    <button type="button" data-p="3 أشهر بـ 38,000">3 أشهر 38,000</button>
+    <button type="button" data-p="سنة بـ 180,000">سنة 180,000</button>
+    <button type="button" id="trial" hidden>جرّب 4 أيام مجاناً</button>
+  </div>
+  <button type="button" id="chatOk" hidden>موافقة وإرسال رقم الدفع ✅</button>
   <form id="chatForm"><input id="chatText" maxlength="1000" placeholder="اكتب رسالتك" autocomplete="off"><button>إرسال</button></form>
 </div>
 <div id="msg" role="status" hidden style="position:fixed;z-index:10;bottom:20px;left:20px;right:20px;background:var(--ink);color:var(--bg);padding:14px;border-radius:14px;text-align:center"></div>
@@ -730,16 +731,15 @@ function remind(){
 const mail=u=>u.email||u.providerData?.[0]?.email||'';
 async function showPlans(){
   if(!user&&!await signIn())return;
-  await loadSubs();
-  const u=auth.currentUser,until=subs?.[u.uid]||0;
-  let used=false;try{used=(await getDoc(doc(db,'trials',u.uid))).exists()}catch(e){}
+  await openSupport('مرحبا، أريد أشترك');
+  if(owned())return;
+  $('plans').hidden=false;
+  let used=true;try{used=(await getDoc(doc(db,'trials',auth.currentUser.uid))).exists()}catch(e){}
   $('trial').hidden=used;
-  $('subState').textContent=until>Date.now()?'اشتراكك مفعّل لحد '+new Date(until).toLocaleDateString('en-GB'):used?'خلصت التجربة المجانية':'';
-  $('paywall').hidden=false;
 }
 $('trial').onclick=async()=>{
   try{await setDoc(doc(db,'trials',auth.currentUser.uid),{start:serverTimestamp()})}catch(e){return say('ما تفعّلت التجربة ('+(e.code||e.message)+')')}
-  await loadSubs();$('paywall').hidden=true;home();say('تفعّلت 4 أيام مجانية');
+  await loadSubs();closeChat();home();say('تفعّلت 4 أيام مجانية');
   const mine=PAGES.find(p=>p.id===auth.currentUser.uid);
   if(mine)open(mine);else $('reg').hidden=false;
 };
@@ -752,9 +752,17 @@ $('saveUser').onclick=async()=>{
   names[uid]=n;open(current);say('انحجز اليوزر @'+n);
 };
 $('subTop').onclick=showPlans;
-for(const [id,label] of [['planMonth','شهر بـ 15,000'],['planQuarter','3 أشهر بـ 38,000'],['planYear','سنة بـ 180,000']])$(id).onclick=()=>openSupport('مرحبا، أريد أشترك بباقة '+label+' د.ع');
-$('payClose').onclick=()=>{$('paywall').hidden=true};
+for(const btn of document.querySelectorAll('#plans [data-p]'))btn.onclick=()=>{$('chatText').value='مرحبا، أريد أشترك بباقة '+btn.dataset.p+' د.ع'};
 // محادثة الدعم: chats/{uid الزبون}/msgs
+const PAY='6549132824';
+const REPLY='هلا بيك بكوريزن 🌷\nوافقنا على طلبك ✅\nحوّل مبلغ الباقة على سوبر كي:\n'+PAY+'\nوبعد التحويل دزلنا صح هنا حتى نفعّل اشتراكك 👑';
+function lock(){
+  const wait=!!chats.find(c=>c.id===chatId)?.waiting,no=!owned()&&wait;
+  $('chatOk').hidden=!(owned()&&chatId&&wait);
+  for(const e of $('chatForm').elements)e.disabled=no;
+  $('chatText').placeholder=no?'وصلت رسالتك، انتظر رد الدعم':'اكتب رسالتك';
+  if(no){$('chatText').value='';$('plans').hidden=true}
+}
 let chatId=null,stopMsgs=null,stopChats=null,chats=[],chatsReady=false;
 const owned=()=>isAdmin;
 function supportLabel(){
@@ -770,7 +778,7 @@ function supportWatch(u){
     if(chatsReady&&list.some(c=>c[flag]&&c.id!==chatId&&c.at>(chats.find(x=>x.id===c.id)?.at||0))){
       say('عندك رسالة جديدة 💬');navigator.vibrate?.(200);
     }
-    chats=list.sort((a,b)=>b.at-a.at);chatsReady=true;supportLabel();
+    chats=list.sort((a,b)=>b.at-a.at);chatsReady=true;supportLabel();lock();
     if(owned()&&!$('chat').hidden&&!chatId)drawChats();
   };
   const fail=()=>{};
@@ -779,28 +787,33 @@ function supportWatch(u){
     :onSnapshot(doc(db,'chats',u.uid),d=>got(d.exists()?[{...d.data(),id:d.id}]:[]),fail);
 }
 function drawChats(){
-  if(stopMsgs)stopMsgs();stopMsgs=null;chatId=null;
-  $('chatTitle').textContent='رسائل الزبائن';$('chatForm').hidden=$('chatSub').hidden=true;
+  if(stopMsgs)stopMsgs();stopMsgs=null;chatId=null;$('plans').hidden=true;
+  $('chatTitle').textContent='رسائل الزبائن';$('chatForm').hidden=$('chatSub').hidden=$('chatOk').hidden=true;
   const box=$('chatBody');box.textContent='';
   if(!chats.length)el('p','ماكو رسائل بعد',box);
   for(const c of chats)el('button',(c.ownerUnread?'🔴 ':'')+c.name+': '+c.last,box).onclick=()=>openChat(c.id,c.name);
 }
 function openChat(id,title){
-  if(stopMsgs)stopMsgs();chatId=id;
+  if(stopMsgs)stopMsgs();chatId=id;$('plans').hidden=true;
   $('chatTitle').textContent=title;$('chatForm').hidden=false;$('chatSub').hidden=!owned();$('chat').hidden=false;
   const box=$('chatBody');box.textContent='';
   stopMsgs=onSnapshot(collection(db,'chats',id,'msgs'),snap=>{
     box.textContent='';
     const list=snap.docs.map(d=>d.data()).sort((a,b)=>a.at-b.at);
-    for(const m of list)el('div',m.text,box,m.from===auth.currentUser?.uid?'bub me':'bub');
+    for(const m of list){
+      const bub=el('div',m.text,box,m.from===auth.currentUser?.uid?'bub me':'bub');
+      if(m.pay&&m.from!==id)el('button','انسخ الرقم وحوّل بسوبر كي',bub).onclick=async()=>{
+        try{await navigator.clipboard.writeText(PAY);say('انتسخ الرقم، افتح سوبر كي والصقه')}catch(e){say('ما انتسخ، انقله يدوياً')}
+      };
+    }
     if(!list.length)el('p','هلا بيك، اكتب رسالتك والدعم يرد عليك هنا',box);
     box.scrollTop=box.scrollHeight;
     if(list.length)setDoc(doc(db,'chats',id),{[owned()?'ownerUnread':'userUnread']:false},{merge:true}).catch(()=>{});
   },()=>say('ما كدرنا نفتح المحادثة'));
+  lock();
 }
 async function openSupport(ready){
   if(!user&&!await signIn())return;
-  $('paywall').hidden=true;
   if(owned()){$('chat').hidden=false;return drawChats()}
   openChat(auth.currentUser.uid,'الدعم');
   $('chatText').value=typeof ready==='string'?ready:'';
@@ -808,19 +821,25 @@ async function openSupport(ready){
 $('supportBtn').onclick=()=>openSupport();
 $('chatBack').onclick=()=>{if(owned()&&chatId)return drawChats();closeChat()};
 $('chatSub').onclick=()=>{const id=chatId;closeChat();$('adminSearch').value=id;$('admin').hidden=false;adminList()};
+async function send(text,extra){
+  const id=chatId,u=auth.currentUser;
+  if(!text||!id||!u)return false;
+  const info=owned()?{last:text,at:Date.now(),userUnread:true,waiting:false}:{last:text,at:Date.now(),ownerUnread:true,waiting:true,name:u.displayName||mail(u)||'زبون'};
+  try{
+    const bat=writeBatch(db);
+    bat.set(doc(db,'chats',id),info,{merge:true});
+    bat.set(doc(collection(db,'chats',id,'msgs')),{from:u.uid,text,at:Date.now(),...extra});
+    await bat.commit();return true;
+  }catch(err){say('ما انرسلت الرسالة ('+(err.code||err.message)+')');return false}
+}
 $('chatForm').onsubmit=async e=>{
   e.preventDefault();
-  const text=$('chatText').value.trim(),id=chatId,u=auth.currentUser;
-  if(!text||!id||!u)return;
+  if(!owned()&&chats[0]?.waiting)return;
+  const text=$('chatText').value.trim();
   $('chatText').value='';
-  const info=owned()?{last:text,at:Date.now(),userUnread:true}:{last:text,at:Date.now(),ownerUnread:true,name:u.displayName||mail(u)||'زبون'};
-  try{
-    const b=writeBatch(db);
-    b.set(doc(db,'chats',id),info,{merge:true});
-    b.set(doc(collection(db,'chats',id,'msgs')),{from:u.uid,text,at:Date.now()});
-    await b.commit();
-  }catch(err){$('chatText').value=text;say('ما انرسلت الرسالة ('+(err.code||err.message)+')')}
+  if(text&&!await send(text))$('chatText').value=text;
 };
+$('chatOk').onclick=async()=>{$('chatOk').disabled=true;await send(REPLY,{pay:true});$('chatOk').disabled=false};
 function regReset(){
   $('reg').hidden=true;
   if(editing){editing=false;$('newPhone').value=$('newName').value=$('newCity').value=$('newShip').value=$('newImg').value='';$('register').textContent='سجّل البيج'}
