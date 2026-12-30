@@ -209,6 +209,7 @@ const CONFIG={apiKey:"AIzaSyChq9_oapBbGIErIR8NG3aqc74an-ShXvM",authDomain:"juliu
 const PAGES=[];
 const $=id=>document.getElementById(id);
 function say(t){const m=$('msg');m.textContent=t;m.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>m.hidden=true,3000)}
+const latin=v=>v.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\s-]/g,'');
 const money=n=>n.toLocaleString('en-US')+' د.ع';
 function el(tag,text,parent,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.appendChild(e);return e}
 let current,cat='الكل',user=null;
@@ -415,7 +416,7 @@ function basket(){
   $('checkout').hidden=!any;
 }
 async function order(p,btn){
-  const name=$('name').value.trim(),phone=$('phone').value.trim(),address=$('address').value.trim();
+  const name=$('name').value.trim(),phone=latin($('phone').value),address=$('address').value.trim();
   if(!name||!/^07\d{9}$/.test(phone)||!address)return say('اكتب اسمك ورقمك (11 رقم) وعنوانك');
   if(!user&&!await signIn())return;
   if(!active(p))return say('هذا المحل ما يستقبل طلبات هسه');
@@ -683,7 +684,7 @@ function regReset(){
 }
 $('regClose').onclick=regReset;
 $('register').onclick=()=>{
-  const v=$('newPhone').value.trim(),name=$('newName').value.trim(),city=$('newCity').value.trim();
+  const v=latin($('newPhone').value),name=$('newName').value.trim(),city=$('newCity').value.trim();
   if(!/^07\d{9}$/.test(v))return say('اكتب رقم من 11 رقم يبدي بـ 07');
   if(!name||!city)return say('اكتب اسم البيج والمحافظة');
   const ship=Number($('newShip').value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,''));
