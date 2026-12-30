@@ -83,6 +83,11 @@ button::after{content:"";position:absolute;pointer-events:none;top:3px;left:16%;
 #login.face{width:42px;height:42px;padding:0;overflow:hidden;flex:none}
 #login.face img{width:100%;height:100%;object-fit:cover;display:block}
 #account>button:not(.x){width:100%;margin-top:10px}
+.row.order{display:block}
+.adm{background:var(--card);border:1px solid var(--soft);border-radius:16px;padding:10px 12px;margin-bottom:8px}
+.adm small{display:block;opacity:.7;margin:2px 0 8px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px}
+.g3 button{padding:8px 4px;font-size:.8rem}
 /* ترتيب */
 .main{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .main #myOrders{margin:0}
@@ -160,7 +165,7 @@ body .acts #delShop{background:#b3261e;color:#fff}
   <a id="doneWa" class="wabtn" target="_blank" rel="noopener">راسل المحل بالواتساب</a>
 </div>
 <div id="admin" class="full" hidden><button id="adminClose" class="x" aria-label="إغلاق">×</button>
-  <h2>⚙️ لوحة المالك</h2><br><div id="adminList"></div>
+  <h2>⚙️ لوحة المالك</h2><br><input id="adminSearch" type="search" placeholder="🔎 اسم المتجر، المحافظة، اليوزر أو الرمز"><div id="adminList"></div>
 </div>
 <div id="account" class="full" hidden><button id="accClose" class="x" aria-label="إغلاق">×</button>
   <h2 id="accName"></h2>
@@ -603,25 +608,28 @@ $('login').onclick=async()=>{
   $('accUser').hidden=!!names[id];
 };
 $('gateBtn').onclick=signIn;
-async function adminList(){
-  await loadSubs();
-  const box=$('adminList');box.textContent='';
-  if(!PAGES.length)el('p','ماكو متاجر',box);
-  for(const p of PAGES){
-    const row=el('div','',box,'row order'),until=subs?.[p.id]||0;
-    el('b',p.name+' • '+p.city,row);
-    el('div',until>Date.now()?'مفعّل لحد '+new Date(until).toLocaleDateString('en-GB'):'غير مفعّل',row);
-    const acts=el('div','',row,'acts');
+async function adminList(){await loadSubs();adminDraw()}
+function adminDraw(){
+  const box=$('adminList'),raw=$('adminSearch').value.trim(),q=raw.toLowerCase().replace(/^@/,'');box.textContent='';
+  const list=PAGES.filter(p=>(p.name+' '+p.city+' '+(names[p.id]||'')+' '+p.id).toLowerCase().includes(q));
+  if(!list.length&&/^[A-Za-z0-9]{28}$/.test(raw))list.push({id:raw,name:'حساب بدون متجر',city:'',noShop:true});
+  if(!list.length)el('p','ماكو نتائج',box);
+  for(const p of list){
+    const card=el('div','',box,'adm'),until=subs?.[p.id]||0,d=daysLeft(p.id);
+    el('b',p.name+(names[p.id]?' @'+names[p.id]:''),card);
+    el('small',[p.city,d>0?'✅ باقي '+d+' يوم (لحد '+new Date(until).toLocaleDateString('en-GB')+')':'❌ غير مفعّل'].filter(Boolean).join(' • '),card);
     const save=async job=>{try{await job();await adminList();home();say('انحفظ ✅')}catch(e){say('ما انحفظ ('+(e.code||e.message)+')')}};
+    const add=el('div','',card,'g3');
     for(const [label,days,plan] of [['+ شهر',30,'month'],['+ 3 أشهر',90,'quarter'],['+ سنة',365,'year']])
-      el('button',label,acts).onclick=()=>{if(confirm(label+' لمحل '+p.name+'؟'))save(()=>setDoc(doc(db,'subs',p.id),{plan,until:Math.max(Date.now(),until)+days*864e5}))};
-    el('button','إيقاف',acts).onclick=()=>{if(confirm('توقف اشتراك '+p.name+'؟'))save(async()=>{
+      el('button',label,add).onclick=()=>{if(confirm(label+' لـ '+p.name+'؟'))save(()=>setDoc(doc(db,'subs',p.id),{plan,until:Math.max(Date.now(),until)+days*864e5}))};
+    const more=el('div','',card,'g3');
+    if(!p.noShop)el('button','دخول',more).onclick=()=>{$('admin').hidden=true;$('home').hidden=true;open(p)};
+    el('button','إيقاف',more).onclick=()=>{if(confirm('توقف اشتراك '+p.name+'؟'))save(async()=>{
       const b=writeBatch(db);
       b.set(doc(db,'subs',p.id),{plan:'month',until:0});b.set(doc(db,'trials',p.id),{start:new Date(0)});
       await b.commit();
     })};
-    el('button','دخول',acts).onclick=()=>{$('admin').hidden=true;$('home').hidden=true;open(p)};
-    el('button','🗑 حذف',acts).onclick=()=>{if(confirm('تحذف محل '+p.name+' ومنتجاته؟ الحذف ما يرجع'))save(async()=>{
+    if(!p.noShop)el('button','🗑 حذف',more).onclick=()=>{if(confirm('تحذف محل '+p.name+' ومنتجاته؟ الحذف ما يرجع'))save(async()=>{
       const snap=await getDocs(collection(db,'pages',p.id,'items')),b=writeBatch(db);
       snap.forEach(d=>b.delete(d.ref));b.delete(doc(db,'pages',p.id));await b.commit();
       PAGES.splice(PAGES.indexOf(p),1);count();
@@ -629,6 +637,7 @@ async function adminList(){
     })};
   }
 }
+$('adminSearch').oninput=adminDraw;
 $('accAdmin').onclick=()=>{$('account').hidden=true;$('admin').hidden=false;adminList()};
 $('adminClose').onclick=()=>{$('admin').hidden=true};
 $('accClose').onclick=()=>{$('account').hidden=true};
