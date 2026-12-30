@@ -730,8 +730,8 @@ $('trial').onclick=async()=>{
   if(mine)open(mine);else $('reg').hidden=false;
 };
 $('saveUser').onclick=async()=>{
-  const n=$('uname').value.trim().toLowerCase(),uid=auth.currentUser.uid,min={year:1,quarter:3}[plans[uid]]||4;
-  if(!/^[a-z][a-z0-9_]*$/.test(n)||n.length>20)return say('حروف إنكليزية وأرقام و _ ويبدي بحرف');
+  const n=latin($('uname').value.trim()).toLowerCase(),uid=auth.currentUser.uid,min={year:1,quarter:3}[plans[uid]]||4;
+  if(!/^[a-z0-9][a-z0-9_]*$/.test(n)||n.length>20)return say('حروف إنكليزية وأرقام و _ ويبدي بحرف أو رقم');
   if(n.length<min)return say('اشتراكك يسمح من '+min+' أحرف وأكثر');
   const b=writeBatch(db);b.set(doc(db,'usernames',n),{uid});b.set(doc(db,'owners',uid),{name:n});
   try{await b.commit()}catch(e){return say('اليوزر محجوز أو ما انحفظ')}
