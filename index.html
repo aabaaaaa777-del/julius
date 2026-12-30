@@ -80,6 +80,9 @@ body #cats button.on,body #cities button.on{background:var(--ink);color:var(--bg
 button::after{content:"";position:absolute;pointer-events:none;top:3px;left:16%;right:16%;height:30%;border-radius:999px;background:linear-gradient(#fffa,#fff0)}
 #cats,#cities{padding:4px 2px 12px}
 .plan{cursor:pointer}
+#login.face{width:42px;height:42px;padding:0;overflow:hidden;flex:none}
+#login.face img{width:100%;height:100%;object-fit:cover;display:block}
+#account>button:not(.x){width:100%;margin-top:10px}
 /* ترتيب */
 .main{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .main #myOrders{margin:0}
@@ -145,6 +148,14 @@ body .acts #delShop{background:#b3261e;color:#fff}
     <button id="addItem">حفظ</button>
   </div>
 </section>
+<div id="account" class="full" hidden><button id="accClose" class="x" aria-label="إغلاق">×</button>
+  <h2 id="accName"></h2>
+  <p id="accInfo" style="margin:10px 0;white-space:pre-line"></p>
+  <button id="accShop">🏪 متجري</button>
+  <button id="accUser">@ اختار يوزر</button>
+  <button id="accSub">👑 اشتراكي</button>
+  <button id="accOut">تسجيل خروج</button>
+</div>
 <div id="paywall" class="full" hidden><button id="payClose" class="x" aria-label="إغلاق">×</button>
   <h2>👑 الاشتراك</h2><br>
   <p id="subState" style="font-weight:bold;margin-bottom:12px"></p>
@@ -188,7 +199,7 @@ body .acts #delShop{background:#b3261e;color:#fff}
 <script type="module">
 const FB='https://www.gstatic.com/firebasejs/10.12.0/';
 const {initializeApp}=await import(FB+'firebase-app.js');
-const {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged}=await import(FB+'firebase-auth.js');
+const {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut}=await import(FB+'firebase-auth.js');
 const {getFirestore,collection,doc,getDocs,setDoc,addDoc,getDoc,deleteDoc,updateDoc,onSnapshot,getCountFromServer,writeBatch,serverTimestamp,increment}=await import(FB+'firebase-firestore.js');
 const CONFIG={apiKey:"AIzaSyChq9_oapBbGIErIR8NG3aqc74an-ShXvM",authDomain:"julius-iraq.firebaseapp.com",projectId:"julius-iraq"};
 const PAGES=[];
@@ -538,13 +549,47 @@ $('delShop').onclick=async()=>{
 };
 $('search').oninput=home;
 $('searchForm').onsubmit=e=>{e.preventDefault();cat='الكل';home();$('search').blur()};
-$('login').onclick=signIn;
+function drawUser(u){
+  const b=$('login');b.textContent='';b.className=u?'face':'';b.setAttribute('aria-label',u?'حسابي':'دخول Google');
+  if(!u){b.textContent='دخول Google';$('account').hidden=true;return}
+  const letter=(u.displayName||u.email||'؟')[0];
+  if(!u.photoURL){b.textContent=letter;return}
+  const im=el('img','',b);im.referrerPolicy='no-referrer';im.alt='';im.onerror=()=>b.textContent=letter;im.src=u.photoURL;
+}
+const myShop=()=>PAGES.find(p=>p.id===auth.currentUser?.uid);
+$('login').onclick=async()=>{
+  if(!user)return signIn();
+  $('accName').textContent=user.displayName||'حسابي';
+  $('accInfo').textContent=user.email||'';
+  $('account').hidden=false;
+  await loadSubs();
+  const id=auth.currentUser?.uid;if(!id)return;
+  const d=daysLeft(id);
+  $('accInfo').textContent=[user.email,names[id]?'@'+names[id]:'',d>0?'⏳ باقي '+d+' يوم باشتراكك':'ما عندك اشتراك مفعّل'].filter(Boolean).join('\n');
+  $('accUser').hidden=!!names[id];
+};
+$('accClose').onclick=()=>{$('account').hidden=true};
+$('accSub').onclick=()=>{$('account').hidden=true;showPlans()};
+$('accShop').onclick=()=>{$('account').hidden=true;$('ownerEntry').click()};
+$('accUser').onclick=async()=>{
+  $('account').hidden=true;
+  await loadSubs();
+  if(!(auth.currentUser.uid in plans))return showPlans();
+  const p=myShop();
+  if(!p){$('reg').hidden=false;return say('سجّل متجرك أول، وبعدين اختار اليوزر')}
+  await open(p);$('uname').focus();
+};
+$('accOut').onclick=async()=>{
+  try{await signOut(auth)}catch(e){return say('ما تم تسجيل الخروج')}
+  try{['myorders','favs','buyer','dataUid'].forEach(k=>localStorage.removeItem(k))}catch(e){}
+  location.reload();
+};
 onAuthStateChanged(auth,u=>{
   user=u;
   watch(u);
   countUsers(u);
   home();
-  $('login').textContent=u?(u.displayName||'حسابي').split(' ')[0]:'دخول Google';
+  drawUser(u);
   if(u&&!$('name').value)$('name').value=u.displayName||'';
   if(!$('page').hidden&&current)open(current);
 });
