@@ -159,12 +159,16 @@ body .acts #delShop{background:#b3261e;color:#fff}
   <button id="doneOk" style="width:100%">تمام</button>
   <a id="doneWa" class="wabtn" target="_blank" rel="noopener">راسل المحل بالواتساب</a>
 </div>
+<div id="admin" class="full" hidden><button id="adminClose" class="x" aria-label="إغلاق">×</button>
+  <h2>⚙️ لوحة المالك</h2><br><div id="adminList"></div>
+</div>
 <div id="account" class="full" hidden><button id="accClose" class="x" aria-label="إغلاق">×</button>
   <h2 id="accName"></h2>
   <p id="accInfo" style="margin:10px 0;white-space:pre-line"></p>
   <button id="accShop">🏪 متجري</button>
   <button id="accUser">@ اختار يوزر</button>
   <button id="accSub">👑 اشتراكي</button>
+  <button id="accAdmin" hidden>⚙️ لوحة المالك</button>
   <button id="accOut">تسجيل خروج</button>
 </div>
 <div id="paywall" class="full" hidden><button id="payClose" class="x" aria-label="إغلاق">×</button>
@@ -219,7 +223,7 @@ function say(t){const m=$('msg');m.textContent=t;m.hidden=false;clearTimeout(say
 const latin=v=>v.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\s-]/g,'');
 const money=n=>n.toLocaleString('en-US')+' د.ع';
 function el(tag,text,parent,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.appendChild(e);return e}
-let current,cat='الكل',user=null;
+let current,cat='الكل',user=null,isAdmin=false;
 const BLOCKED=['+18','18+','قمار','إباحي','اباحي','جنسي','مسدس','سلاح','معسل','أركيلة','اركيلة','فيب','سكائر','سيجار','بيرة','عرق','فودكا','ويسكي','خمر'];
 const banned=t=>t.split(/\s+/).some(w=>BLOCKED.includes(w.replace(/^(و)?ال/,'')));
 function avatar(letter,img,parent){
@@ -252,6 +256,7 @@ const app=initializeApp(CONFIG),auth=getAuth(app),db=getFirestore(app);
 const isMine=p=>!!user&&user.uid===p.id;
 async function loadSubs(){
   try{
+    plans={};
     const [a,t]=await Promise.all([getDocs(collection(db,'subs')),getDocs(collection(db,'trials'))]),m={};
     t.forEach(d=>m[d.id]=ms(d.data().start)+TRIAL);
     a.forEach(d=>{const u=ms(d.data().until);m[d.id]=Math.max(m[d.id]||0,u);if(u>Date.now())plans[d.id]=d.data().plan});
@@ -267,7 +272,7 @@ async function load(){
     home();remind();
     Promise.all(PAGES.map(loadRatings)).then(()=>{home();if(current&&!$('page').hidden)showRating(current)});
     const linked=PAGES.find(p=>p.id===new URLSearchParams(location.search).get('shop'));
-    if(linked&&(active(linked)||isMine(linked)))open(linked);
+    if(linked&&(active(linked)||isMine(linked)||isAdmin))open(linked);
   }catch(e){say('ما كدرنا نحمّل البيجات')}
 }
 const score=p=>{const v=Object.values(p.ratings||{});return v.length?'★ '+(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1)+' ('+v.length+')':'بدون تقييم'};
@@ -325,7 +330,7 @@ function home(){
   $('pages').textContent='';
   account();
   if(!PAGES.length)el('p','بعد ماكو بيجات. إذا عندك بيج اضغط "متجر إلكتروني".',$('pages'));
-  for(const p of PAGES.filter(p=>(active(p)||isMine(p))&&(cat==='الكل'||(cat==='المفضلة'?favs.includes(p.id):p.cat===cat))&&(!city||p.city===city)&&(p.name+' '+p.city+' @'+(names[p.id]||'')).toLowerCase().includes(q)).sort((a,b)=>isMine(b)-isMine(a))){
+  for(const p of PAGES.filter(p=>(active(p)||isMine(p)||isAdmin)&&(cat==='الكل'||(cat==='المفضلة'?favs.includes(p.id):p.cat===cat))&&(!city||p.city===city)&&(p.name+' '+p.city+' @'+(names[p.id]||'')).toLowerCase().includes(q)).sort((a,b)=>isMine(b)-isMine(a))){
     const card=el('div','',$('pages'),'shop');card.style.setProperty('--c',COLORS[p.cat]||'#247a57');
     const body=el('div','',card,'body'),top=el('div','',body,'top');
     if(p.img){const im=el('img','',top,'ph');im.src=p.img;im.alt=''}else el('div',p.name[0],top,'ph');
@@ -598,6 +603,34 @@ $('login').onclick=async()=>{
   $('accUser').hidden=!!names[id];
 };
 $('gateBtn').onclick=signIn;
+async function adminList(){
+  await loadSubs();
+  const box=$('adminList');box.textContent='';
+  if(!PAGES.length)el('p','ماكو متاجر',box);
+  for(const p of PAGES){
+    const row=el('div','',box,'row order'),until=subs?.[p.id]||0;
+    el('b',p.name+' • '+p.city,row);
+    el('div',until>Date.now()?'مفعّل لحد '+new Date(until).toLocaleDateString('en-GB'):'غير مفعّل',row);
+    const acts=el('div','',row,'acts');
+    const save=async job=>{try{await job();await adminList();home();say('انحفظ ✅')}catch(e){say('ما انحفظ ('+(e.code||e.message)+')')}};
+    for(const [label,days,plan] of [['+ شهر',30,'month'],['+ 3 أشهر',90,'quarter'],['+ سنة',365,'year']])
+      el('button',label,acts).onclick=()=>{if(confirm(label+' لمحل '+p.name+'؟'))save(()=>setDoc(doc(db,'subs',p.id),{plan,until:Math.max(Date.now(),until)+days*864e5}))};
+    el('button','إيقاف',acts).onclick=()=>{if(confirm('توقف اشتراك '+p.name+'؟'))save(async()=>{
+      const b=writeBatch(db);
+      b.set(doc(db,'subs',p.id),{plan:'month',until:0});b.set(doc(db,'trials',p.id),{start:new Date(0)});
+      await b.commit();
+    })};
+    el('button','دخول',acts).onclick=()=>{$('admin').hidden=true;$('home').hidden=true;open(p)};
+    el('button','🗑 حذف',acts).onclick=()=>{if(confirm('تحذف محل '+p.name+' ومنتجاته؟ الحذف ما يرجع'))save(async()=>{
+      const snap=await getDocs(collection(db,'pages',p.id,'items')),b=writeBatch(db);
+      snap.forEach(d=>b.delete(d.ref));b.delete(doc(db,'pages',p.id));await b.commit();
+      PAGES.splice(PAGES.indexOf(p),1);count();
+      if(current===p){$('page').hidden=true;$('home').hidden=false}
+    })};
+  }
+}
+$('accAdmin').onclick=()=>{$('account').hidden=true;$('admin').hidden=false;adminList()};
+$('adminClose').onclick=()=>{$('admin').hidden=true};
 $('accClose').onclick=()=>{$('account').hidden=true};
 $('accSub').onclick=()=>{$('account').hidden=true;showPlans()};
 $('accShop').onclick=()=>{$('account').hidden=true;$('ownerEntry').click()};
@@ -621,6 +654,8 @@ onAuthStateChanged(auth,u=>{
   countUsers(u);
   home();
   drawUser(u);
+  isAdmin=false;$('accAdmin').hidden=true;$('admin').hidden=true;
+  if(u)getDoc(doc(db,'admin','check')).then(()=>{if(auth.currentUser?.uid!==u.uid)return;isAdmin=true;$('accAdmin').hidden=false;home()}).catch(()=>{});
   $('gate').hidden=!!u;
   if(u&&!$('name').value)$('name').value=u.displayName||'';
   if(!$('page').hidden&&current)open(current);
@@ -630,6 +665,7 @@ $('ownerEntry').onclick=async()=>{
   if(!user&&!await signIn())return;
   const old=PAGES.find(p=>p.id===auth.currentUser.uid);
   if(old)return open(old);
+  if(isAdmin){$('reg').hidden=false;return}
   await loadSubs();
   if(subs?.[auth.currentUser.uid]>Date.now()){$('reg').hidden=false;return}
   showPlans();
