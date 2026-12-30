@@ -102,6 +102,15 @@ button::after{content:"";position:absolute;pointer-events:none;top:3px;left:16%;
 #rating .stars button::after{display:none}
 #users{margin-top:12px;font-weight:bold;color:var(--coral)}
 body .acts #delShop{background:#b3261e;color:#fff}
+/* تصميم صفحة المحل */
+#page>#back,#page>.acts button,#page>.main button,#page #products button{background:var(--soft);color:var(--ink);border:1px solid #8884;border-radius:14px;box-shadow:none;min-height:48px}
+#page>#back::after,#page>.acts button::after,#page>.main button::after,#page #products button::after,#page>#delShop::after{display:none}
+#page>.main button{background:#e8805a;color:#2a1005;border:0;min-height:52px}
+#page>.acts button{flex:1 1 30%}
+#page>.acts #status:not([hidden]){order:-1;flex-basis:100%;justify-content:space-between;border-radius:16px;padding:16px}
+#page #status::after{display:block;position:static}
+#page>#delShop{display:block;margin:24px auto 0;background:none;box-shadow:none;border:0;color:#d93a2f;min-height:44px}
+#page>#delShop[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -117,10 +126,11 @@ body .acts #delShop{background:#b3261e;color:#fff}
 <section id="page" hidden><button id="back" class="x" aria-label="إغلاق">×</button>
   <h2 id="pname" style="margin:14px 0"></h2>
   <div id="rating"></div>
-  <div class="acts" style="margin-bottom:12px"><button id="share">شارك المحل</button><button id="status" hidden></button><button id="wa">واتساب المحل</button><button id="edit" hidden>تعديل المحل</button><button id="delShop" hidden>حذف المحل</button></div>
+  <div class="acts" style="margin-bottom:12px"><button id="share">شارك المحل</button><button id="status" hidden></button><button id="wa">واتساب المحل</button><button id="edit" hidden>تعديل المحل</button></div>
   <div class="main"><button id="owner">+ أضف منتج</button><button id="myOrders" hidden>الطلبات</button></div>
   <div id="userBox" hidden><input id="uname" dir="ltr" maxlength="20" placeholder="username"><button id="saveUser" style="margin-bottom:12px">احجز اليوزر</button></div>
   <div id="products"></div>
+  <button id="delShop" hidden>حذف المحل</button>
   <div id="sheet" class="full" hidden><button id="cancel" class="x" aria-label="إغلاق">×</button>
     <h2>منتج جديد</h2><br>
     <input id="itemName" placeholder="اسم المنتج">
