@@ -148,10 +148,11 @@ body .acts #delShop{background:#b3261e;color:#fff}
 <div id="paywall" class="full" hidden><button id="payClose" class="x" aria-label="إغلاق">×</button>
   <h2>👑 الاشتراك</h2><br>
   <p id="subState" style="font-weight:bold;margin-bottom:12px"></p>
-  <div class="row plan" id="planBasic" role="button" tabindex="0"><div class="info"><b>👑 العادي: 15,000 د.ع بالشهر</b><small>متجر + يوزر من 4 أحرف وأكثر</small></div></div>
-  <div class="row plan" id="planPro" role="button" tabindex="0"><div class="info"><b>💎 المميز: 35,000 د.ع بالشهر</b><small>متجر + يوزر من حرفين وأكثر</small></div></div>
+  <div class="row plan" id="planMonth" role="button" tabindex="0"><div class="info"><b>👑 شهر: 15,000 د.ع</b><small>متجر + يوزر رباعي وأكثر</small></div><b>اشترك ←</b></div>
+  <div class="row plan" id="planQuarter" role="button" tabindex="0"><div class="info"><b>💎 3 أشهر: 38,000 د.ع</b><small>متجر + يوزر ثلاثي وأكثر</small></div><b>اشترك ←</b></div>
+  <div class="row plan" id="planYear" role="button" tabindex="0"><div class="info"><b>🏆 سنة: 180,000 د.ع</b><small>متجر + يوزر من حرف واحد، دائمي</small></div><b>اشترك ←</b></div>
   <button id="trial" style="width:100%;margin-bottom:12px">جرّب 4 أيام مجاناً (بدون يوزر)</button>
-  <p style="line-height:2">للاشتراك ادفع لإدارة كوريزن ودز لهم هذا الإيميل والرمز:</p>
+  <p style="line-height:2">اضغط على الباقة ودز الرسالة للإدارة. أو انسخ معلوماتك:</p>
   <p id="myCode" style="margin:12px 0;word-break:break-all;white-space:pre-line" dir="ltr"></p>
   <button id="copyCode">انسخ</button>
 </div>
@@ -313,7 +314,7 @@ function home(){
   }
   if(PAGES.length&&!$('pages').querySelector('.shop'))el('p','ماكو نتائج',$('pages'));
 }
-let subs=null,plans={},names={}; // subs/{uid}: until و plan ('pro' للمميز)
+let subs=null,plans={},names={}; // subs/{uid}: until و plan (month أو quarter أو year)
 const TRIAL=4*864e5;
 const ms=v=>v?.toMillis?v.toMillis():Number(v)||0;
 const active=p=>!subs||subs[p.id]>Date.now();
@@ -606,7 +607,7 @@ $('trial').onclick=async()=>{
   if(mine)open(mine);else $('reg').hidden=false;
 };
 $('saveUser').onclick=async()=>{
-  const n=$('uname').value.trim().toLowerCase(),uid=auth.currentUser.uid,min=plans[uid]==='pro'?2:4;
+  const n=$('uname').value.trim().toLowerCase(),uid=auth.currentUser.uid,min={year:1,quarter:3}[plans[uid]]||4;
   if(!/^[a-z][a-z0-9_]*$/.test(n)||n.length>20)return say('حروف إنكليزية وأرقام و _ ويبدي بحرف');
   if(n.length<min)return say('اشتراكك يسمح من '+min+' أحرف وأكثر');
   const b=writeBatch(db);b.set(doc(db,'usernames',n),{uid});b.set(doc(db,'owners',uid),{name:n});
@@ -614,9 +615,10 @@ $('saveUser').onclick=async()=>{
   names[uid]=n;open(current);say('انحجز اليوزر @'+n);
 };
 $('subTop').onclick=showPlans;
-for(const [id,label] of [['planBasic','العادي 15,000'],['planPro','المميز 35,000']])$(id).onclick=async()=>{
+const ADMIN_WA=''; // رقم واتساب الإدارة بصيغة 9647xxxxxxxxx
+for(const [id,label] of [['planMonth','شهر 15,000'],['planQuarter','3 أشهر 38,000'],['planYear','سنة 180,000']])$(id).onclick=()=>{
   const u=auth.currentUser;
-  try{await navigator.clipboard.writeText('أريد أشترك بكوريزن: '+label+' د.ع\n'+u.email+'\n'+u.uid);say('انتسخ طلبك، دزه للإدارة ويه الدفع')}catch(e){say('ما انتسخ، دز الإيميل والرمز للإدارة')}
+  location.href='https://wa.me/'+ADMIN_WA+'?text='+encodeURIComponent('أريد أشترك بكوريزن: '+label+' د.ع\n'+u.email+'\n'+u.uid);
 };
 $('payClose').onclick=()=>{$('paywall').hidden=true};
 $('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText($('myCode').textContent);say('انتسخ')}catch(e){say('ما انتسخ')}};
