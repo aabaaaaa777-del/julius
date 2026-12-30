@@ -137,6 +137,7 @@ body .acts #delShop{background:#b3261e;color:#fff}
   <div class="acts" style="margin-bottom:12px"><button id="share">شارك المحل</button><button id="status" hidden></button><button id="wa">واتساب المحل</button><button id="edit" hidden>تعديل المحل</button></div>
   <div class="main"><button id="owner">+ أضف منتج</button><button id="myOrders" hidden>الطلبات</button></div>
   <div id="userBox" hidden><input id="uname" dir="ltr" maxlength="20" placeholder="username"><button id="saveUser" style="margin-bottom:12px">احجز اليوزر</button></div>
+  <div id="newOrders" hidden></div>
   <div id="products"></div>
   <button id="delShop" hidden>حذف المحل</button>
   <div id="sheet" class="full" hidden><button id="cancel" class="x" aria-label="إغلاق">×</button>
@@ -151,6 +152,12 @@ body .acts #delShop{background:#b3261e;color:#fff}
 <div id="gate" class="full" hidden style="z-index:8;text-align:center;padding-top:30vh">
   <h2>أهلاً بيك بكوريزن</h2><p style="margin:12px 0 20px">سجّل دخول مرة وحدة</p>
   <button id="gateBtn">دخول Google</button>
+</div>
+<div id="done" class="full" hidden style="z-index:6;text-align:center;padding-top:22vh">
+  <div style="font-size:6rem">🎉</div><h2>تم إرسال الطلب بنجاح ✅</h2>
+  <p id="doneNote" style="margin:12px 0 20px"></p>
+  <button id="doneOk" style="width:100%">تمام</button>
+  <a id="doneWa" class="wabtn" target="_blank" rel="noopener">راسل المحل بالواتساب</a>
 </div>
 <div id="account" class="full" hidden><button id="accClose" class="x" aria-label="إغلاق">×</button>
   <h2 id="accName"></h2>
@@ -318,7 +325,7 @@ function home(){
   $('pages').textContent='';
   account();
   if(!PAGES.length)el('p','بعد ماكو بيجات. إذا عندك بيج اضغط "متجر إلكتروني".',$('pages'));
-  for(const p of PAGES.filter(p=>(active(p)||isMine(p))&&(cat==='الكل'||(cat==='المفضلة'?favs.includes(p.id):p.cat===cat))&&(!city||p.city===city)&&(p.name+' '+p.city+' @'+(names[p.id]||'')).toLowerCase().includes(q))){
+  for(const p of PAGES.filter(p=>(active(p)||isMine(p))&&(cat==='الكل'||(cat==='المفضلة'?favs.includes(p.id):p.cat===cat))&&(!city||p.city===city)&&(p.name+' '+p.city+' @'+(names[p.id]||'')).toLowerCase().includes(q)).sort((a,b)=>isMine(b)-isMine(a))){
     const card=el('div','',$('pages'),'shop');card.style.setProperty('--c',COLORS[p.cat]||'#247a57');
     const body=el('div','',card,'body'),top=el('div','',body,'top');
     if(p.img){const im=el('img','',top,'ph');im.src=p.img;im.alt=''}else el('div',p.name[0],top,'ph');
@@ -393,6 +400,7 @@ async function open(p){
   }
   if(!p.items.length)el('p','بعد ماكو منتجات',$('products'));
   extras(p);
+  showInbox();
   scrollTo(0,0);
 }
 function basket(){
@@ -429,16 +437,14 @@ async function order(p,btn){
   }catch(e){btn.disabled=false;return say('ما انرسل الطلب ('+(e.code||e.message)+')')}
   saveMine([[p.id,ref.id,p.name],...getMine()].slice(0,20));
   write('buyer',{name,phone,address});push();
-  const sent={items:p.items,cart:p.cart};
-  p.cart={};count();basket();mine();
-  el('p','تم الطلب ✅ وصل لبيج '+p.name+'، بانتظار موافقة البيج'+(p.delivery?'. يصلك خلال '+p.delivery:''),$('orders'));
-  say('تم الطلب ✅');
-  if(p.phone){
-    const text=['طلب جديد من كوريزن 🛍️','','المحل: '+p.name,'',...lines,'المجموع: '+money(grand({...p,items:sent.items,cart:sent.cart})),'','الاسم: '+name,'الهاتف: '+phone,'العنوان: '+address,'الدفع: '+$('pay').value].join('\n');
-    const url='https://wa.me/'+p.phone+'?text='+encodeURIComponent(text);
-    const a=el('a','راسل المحل بالواتساب',$('orders'),'wabtn');a.href=url;
-    setTimeout(()=>location.href=url,800);
-  }
+  const text=['طلب جديد من كوريزن 🛍️','','المحل: '+p.name,'',...lines,'المجموع: '+money(grand(p)),'','الاسم: '+name,'الهاتف: '+phone,'العنوان: '+address,'الدفع: '+$('pay').value].join('\n');
+  p.cart={};count();mine();
+  btn.disabled=false;
+  $('basket').hidden=true;open(p);
+  $('doneNote').textContent='وصل طلبك لبيج '+p.name+'، بانتظار الموافقة'+(p.delivery?'. يصلك خلال '+p.delivery:'');
+  $('doneWa').hidden=!p.phone;
+  if(p.phone)$('doneWa').href='https://wa.me/'+p.phone+'?text='+encodeURIComponent(text);
+  $('done').hidden=false;
 }
 const STATUS={'جديد':'بانتظار موافقة البيج','مقبول':'تمت الموافقة على طلبك ✅','تجهز':'طلبك تجهز 📦','مرفوض':'البيج ما كدر يقبل الطلب'};
 function getMine(){try{return JSON.parse(localStorage.getItem('myorders'))||[]}catch(e){return []}}
@@ -488,19 +494,35 @@ async function mine(){
   }
 }
 let stop,inbox=[];
-function showInbox(){
-  const box=$('inboxList');box.textContent='';
-  if(!inbox.length)el('p','ماكو طلبات بعد',box);
-  for(const o of inbox){
-    const row=el('div','',box,'row order');
-    el('div',[o.status+' • '+new Date(o.time).toLocaleString('en-GB'),o.name,o.phone,o.address,...o.lines,'المجموع: '+money(o.total),o.pay].join('\n'),row);
-    const set=(label,status)=>el('button',label,row).onclick=()=>updateDoc(doc(db,'pages',user.uid,'orders',o.id),{status}).catch(()=>say('ما انحفظ'));
-    if(o.status==='جديد'){set('موافق','مقبول');set('رفض','مرفوض')}
-    if(o.status==='مقبول')set('تم التجهيز','تجهز');
-  }
-  const n=inbox.filter(o=>o.status==='جديد').length;
-  $('myOrders').textContent='الطلبات'+(n?' ('+n+')':'');
+function orderCard(o,box){
+  const row=el('div','',box,'row order');
+  el('div',['🧾 '+o.status+' • '+new Date(o.time).toLocaleString('en-GB'),'','المطلوب:',...o.lines,'المجموع: '+money(o.total),'','الزبون: '+o.name,'الهاتف: '+o.phone,'العنوان: '+o.address,'الدفع: '+o.pay].join('\n'),row);
+  const set=(label,status)=>el('button',label,row).onclick=()=>updateDoc(doc(db,'pages',auth.currentUser.uid,'orders',o.id),{status}).catch(()=>say('ما انحفظ'));
+  if(o.status==='جديد'){set('✅ قبول','مقبول');set('❌ رفض','مرفوض')}
+  if(o.status==='مقبول')set('تم التجهيز','تجهز');
 }
+function showInbox(){
+  const box=$('inboxList'),top=$('newOrders');box.textContent='';top.textContent='';
+  if(!inbox.length)el('p','ماكو طلبات بعد',box);
+  for(const o of inbox)orderCard(o,box);
+  const fresh=inbox.filter(o=>o.status==='جديد');
+  top.hidden=!(current&&isMine(current));
+  if(!top.hidden){
+    if('Notification' in window&&Notification.permission==='default')el('button','🔔 فعّل إشعارات الطلبات',top).onclick=async()=>{await Notification.requestPermission();showInbox()};
+    if(fresh.length)el('h3','طلبات جديدة ('+fresh.length+')',top);
+    for(const o of fresh)orderCard(o,top);
+  }
+  $('myOrders').textContent='الطلبات'+(fresh.length?' ('+fresh.length+')':'');
+}
+async function notify(o){
+  try{
+    navigator.vibrate?.(300);
+    if(window.Notification?.permission!=='granted')return;
+    const reg=await navigator.serviceWorker.ready;
+    await reg.showNotification('طلب جديد 🛍️',{body:o.lines.join('، ')+'\n'+o.name,tag:o.id});
+  }catch(e){}
+}
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
 async function watch(u){
   if(stop)stop();stop=null;inbox=[];showInbox();
   if(!u)return;
@@ -510,6 +532,7 @@ async function watch(u){
   stop=onSnapshot(collection(db,'pages',u.uid,'orders'),snap=>{
     inbox=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>b.time-a.time);
     showInbox();
+    if(!first)for(const c of snap.docChanges())if(c.type==='added')notify({...c.doc.data(),id:c.doc.id});
     if(inbox.some(o=>o.status==='جديد')&&(first||snap.docChanges().some(c=>c.type==='added')))say('عندك طلب جديد 🔔');
     first=false;
   },()=>say('ما كدرنا نحمّل الطلبات'));
