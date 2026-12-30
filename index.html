@@ -79,6 +79,7 @@ body .acts button,body #cats button,body #cities button{color:#2b0f05;background
 body #cats button.on,body #cities button.on{background:var(--ink);color:var(--bg)}
 button::after{content:"";position:absolute;pointer-events:none;top:3px;left:16%;right:16%;height:30%;border-radius:999px;background:linear-gradient(#fffa,#fff0)}
 #cats,#cities{padding:4px 2px 12px}
+.plan{cursor:pointer}
 /* ترتيب */
 .main{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .main #myOrders{margin:0}
@@ -147,8 +148,8 @@ body .acts #delShop{background:#b3261e;color:#fff}
 <div id="paywall" class="full" hidden><button id="payClose" class="x" aria-label="إغلاق">×</button>
   <h2>👑 الاشتراك</h2><br>
   <p id="subState" style="font-weight:bold;margin-bottom:12px"></p>
-  <div class="row"><div class="info"><b>👑 العادي: 15,000 د.ع بالشهر</b><small>متجر + يوزر من 4 أحرف وأكثر</small></div></div>
-  <div class="row"><div class="info"><b>💎 المميز: 35,000 د.ع بالشهر</b><small>متجر + يوزر من حرفين وأكثر</small></div></div>
+  <div class="row plan" id="planBasic" role="button" tabindex="0"><div class="info"><b>👑 العادي: 15,000 د.ع بالشهر</b><small>متجر + يوزر من 4 أحرف وأكثر</small></div></div>
+  <div class="row plan" id="planPro" role="button" tabindex="0"><div class="info"><b>💎 المميز: 35,000 د.ع بالشهر</b><small>متجر + يوزر من حرفين وأكثر</small></div></div>
   <button id="trial" style="width:100%;margin-bottom:12px">جرّب 4 أيام مجاناً (بدون يوزر)</button>
   <p style="line-height:2">للاشتراك ادفع لإدارة كوريزن ودز لهم هذا الإيميل والرمز:</p>
   <p id="myCode" style="margin:12px 0;word-break:break-all;white-space:pre-line" dir="ltr"></p>
@@ -590,7 +591,7 @@ function remind(){
   if(d>0&&d<=3&&PAGES.some(p=>p.id===id))say('باقي '+d+' يوم على انتهاء اشتراكك، جدده');
 }
 async function showPlans(){
-  if(!user&&!await signIn())return;
+  if(!auth.currentUser?.email&&!await signIn())return;
   await loadSubs();
   const u=auth.currentUser,until=subs?.[u.uid]||0;
   let used=false;try{used=(await getDoc(doc(db,'trials',u.uid))).exists()}catch(e){}
@@ -599,7 +600,7 @@ async function showPlans(){
   $('myCode').textContent=u.email+'\n'+u.uid;$('paywall').hidden=false;
 }
 $('trial').onclick=async()=>{
-  try{await setDoc(doc(db,'trials',auth.currentUser.uid),{start:serverTimestamp()})}catch(e){return say('ما تفعّلت التجربة')}
+  try{await setDoc(doc(db,'trials',auth.currentUser.uid),{start:serverTimestamp()})}catch(e){return say('ما تفعّلت التجربة ('+(e.code||e.message)+')')}
   await loadSubs();$('paywall').hidden=true;home();say('تفعّلت 4 أيام مجانية');
   const mine=PAGES.find(p=>p.id===auth.currentUser.uid);
   if(mine)open(mine);else $('reg').hidden=false;
@@ -613,6 +614,10 @@ $('saveUser').onclick=async()=>{
   names[uid]=n;open(current);say('انحجز اليوزر @'+n);
 };
 $('subTop').onclick=showPlans;
+for(const [id,label] of [['planBasic','العادي 15,000'],['planPro','المميز 35,000']])$(id).onclick=async()=>{
+  const u=auth.currentUser;
+  try{await navigator.clipboard.writeText('أريد أشترك بكوريزن: '+label+' د.ع\n'+u.email+'\n'+u.uid);say('انتسخ طلبك، دزه للإدارة ويه الدفع')}catch(e){say('ما انتسخ، دز الإيميل والرمز للإدارة')}
+};
 $('payClose').onclick=()=>{$('paywall').hidden=true};
 $('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText($('myCode').textContent);say('انتسخ')}catch(e){say('ما انتسخ')}};
 function regReset(){
